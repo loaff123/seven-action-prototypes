@@ -1,0 +1,2744 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>苍穹陨落：灰烬编年史 | AETHERFALL: CHRONICLES OF ASH</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root {
+    --gold: #d4af37;
+    --gold-bright: #f5d76e;
+    --gold-dim: #7a6220;
+    --bg-dark: rgba(11, 12, 16, 0.86);
+    --bg-panel: rgba(16, 17, 23, 0.94);
+    --crimson: #a81c1c;
+    --crimson-bright: #e63946;
+    --mana: #1d6fa5;
+    --mana-bright: #3aa0e8;
+    --stam: #2e8b57;
+    --stam-bright: #48c774;
+    --text-main: #e8e2d5;
+    --text-muted: #9a9284;
+    --common: #cccccc;
+    --rare: #4da6ff;
+    --epic: #b84dff;
+    --legendary: #ff9900;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  body, html {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #070709; color: var(--text-main);
+    font-family: "Noto Serif SC", "Songti SC", "STSong", "Georgia", serif;
+  }
+
+  #game-container { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* 通用暗金玻璃拟态面板 */
+  .panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--gold-dim);
+    box-shadow: 0 0 25px rgba(0,0,0,0.85), inset 0 0 15px rgba(212,175,55,0.08);
+    backdrop-filter: blur(8px);
+    border-radius: 4px;
+  }
+  .gold-text { color: var(--gold); text-shadow: 0 2px 6px rgba(0,0,0,0.9); }
+  .btn {
+    background: linear-gradient(180deg, rgba(42,36,26,0.95), rgba(20,18,15,0.98));
+    border: 1px solid var(--gold-dim);
+    color: var(--gold-bright);
+    padding: 8px 18px; cursor: pointer;
+    font-family: inherit; font-size: 14px; letter-spacing: 1px;
+    transition: all 0.18s ease; border-radius: 3px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.6);
+  }
+  .btn:hover:not(:disabled) {
+    border-color: var(--gold-bright);
+    background: linear-gradient(180deg, rgba(72,58,34,0.95), rgba(34,28,18,0.98));
+    box-shadow: 0 0 14px rgba(212,175,55,0.35);
+    transform: translateY(-1px);
+  }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-danger { border-color: #7a2020; color: #ff8a8a; }
+  .btn-danger:hover:not(:disabled) { border-color: #e63946; box-shadow: 0 0 14px rgba(230,57,70,0.4); }
+
+  /* 主菜单 */
+  #main-menu {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    background: radial-gradient(circle at center, rgba(10,10,14,0.25) 0%, rgba(5,5,8,0.82) 100%);
+    transition: opacity 0.6s ease;
+  }
+  .title-box { text-align: center; margin-bottom: 42px; animation: fadeInDown 1.2s ease; }
+  .title-sub {
+    font-size: 13px; letter-spacing: 6px; color: var(--gold); text-transform: uppercase;
+    margin-bottom: 10px; opacity: 0.9;
+  }
+  .title-main {
+    font-size: clamp(34px, 5vw, 64px); font-weight: 700; letter-spacing: 8px;
+    background: linear-gradient(180deg, #fff6d6 0%, #d4af37 55%, #8c6614 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 6px 18px rgba(0,0,0,0.95));
+  }
+  .title-divider {
+    width: 280px; height: 2px; margin: 16px auto;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  }
+  .menu-buttons { display: flex; flex-direction: column; gap: 14px; width: 260px; }
+  .menu-buttons .btn { padding: 13px 20px; font-size: 16px; letter-spacing: 3px; }
+  .menu-footer {
+    position: absolute; bottom: 20px; font-size: 12px; color: var(--text-muted);
+    letter-spacing: 1px; text-align: center;
+  }
+
+  /* HUD 层 */
+  #hud {
+    position: fixed; inset: 0; z-index: 20; pointer-events: none; display: none;
+  }
+  #hud.photo-hidden { display: none !important; }
+
+  /* 左上角状态栏 */
+  .hud-top-left {
+    position: absolute; top: 18px; left: 18px; display: flex; align-items: flex-start; gap: 12px;
+  }
+  .level-badge {
+    width: 54px; height: 54px; border-radius: 50%;
+    background: radial-gradient(circle, #2a2216, #0d0b09);
+    border: 2px solid var(--gold);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    box-shadow: 0 0 15px rgba(0,0,0,0.85), inset 0 0 10px rgba(212,175,55,0.25);
+  }
+  .level-badge span:first-child { font-size: 9px; color: var(--gold); letter-spacing: 1px; }
+  .level-badge span:last-child { font-size: 20px; font-weight: bold; color: #fff; line-height: 1; }
+  .bars-container { display: flex; flex-direction: column; gap: 6px; width: 240px; }
+  .bar-wrap {
+    position: relative; height: 15px; background: rgba(10,10,14,0.85);
+    border: 1px solid rgba(212,175,55,0.45); border-radius: 2px; overflow: hidden;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.7);
+  }
+  .bar-wrap.sm { height: 11px; width: 205px; }
+  .bar-fill { height: 100%; transition: width 0.12s linear; position: relative; z-index: 2; }
+  .bar-trail { position: absolute; top: 0; left: 0; height: 100%; background: #f5c542; transition: width 0.55s ease; z-index: 1; }
+  #hp-fill { background: linear-gradient(90deg, #750d0d, #d92626); }
+  #mp-fill { background: linear-gradient(90deg, #10426b, #2e95e8); }
+  #st-fill { background: linear-gradient(90deg, #1d5e3a, #42c978); }
+  .bar-text {
+    position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-family: monospace; color: #fff; text-shadow: 0 1px 2px #000;
+  }
+  .env-info {
+    margin-top: 4px; font-size: 11px; color: var(--text-muted); display: flex; gap: 10px;
+    text-shadow: 0 1px 3px #000; font-family: sans-serif;
+  }
+  #buff-bar { display: flex; gap: 6px; margin-top: 4px; }
+  .buff-tag {
+    font-size: 10px; padding: 2px 6px; border-radius: 2px;
+    background: rgba(212,175,55,0.2); border: 1px solid var(--gold); color: var(--gold-bright);
+  }
+
+  /* 右上角雷达小地图与任务追踪 */
+  .hud-top-right {
+    position: absolute; top: 18px; right: 18px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+  }
+  .minimap-frame {
+    position: relative; width: 156px; height: 156px; border-radius: 50%;
+    border: 2px solid var(--gold); overflow: hidden;
+    background: #0b0d12; box-shadow: 0 0 20px rgba(0,0,0,0.85);
+  }
+  #minimap-canvas { width: 100%; height: 100%; }
+  .minimap-zone {
+    position: absolute; bottom: 6px; left: 0; right: 0; text-align: center;
+    font-size: 10px; color: var(--gold-bright); text-shadow: 0 1px 4px #000;
+    pointer-events: none;
+  }
+  .quest-tracker {
+    width: 230px; padding: 10px 12px; font-size: 12px;
+    border-left: 2px solid var(--gold); background: linear-gradient(90deg, rgba(14,15,20,0.82), rgba(14,15,20,0.4));
+  }
+  .quest-tracker h4 { color: var(--gold); font-size: 12px; margin-bottom: 4px; letter-spacing: 1px; }
+  .quest-tracker p { color: var(--text-main); font-size: 11px; line-height: 1.45; }
+
+  /* 左下角武器、技能与药水栏 */
+  .hud-bottom-left {
+    position: absolute; bottom: 18px; left: 18px; display: flex; align-items: flex-end; gap: 12px;
+    pointer-events: auto;
+  }
+  .weapon-slots, .skill-slots, .potion-slots { display: flex; gap: 7px; }
+  .slot-box {
+    position: relative; width: 52px; height: 52px;
+    background: rgba(12,13,18,0.88); border: 1px solid var(--gold-dim);
+    border-radius: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; transition: all 0.15s; box-shadow: 0 3px 10px rgba(0,0,0,0.7);
+  }
+  .slot-box.active { border-color: var(--gold-bright); box-shadow: 0 0 12px rgba(212,175,55,0.5); background: rgba(45,36,20,0.88); }
+  .slot-key {
+    position: absolute; top: 2px; left: 4px; font-size: 10px; color: var(--gold);
+    font-family: monospace; font-weight: bold;
+  }
+  .slot-icon { font-size: 20px; line-height: 1; }
+  .slot-label { font-size: 9px; color: var(--text-muted); margin-top: 2px; }
+  .slot-count {
+    position: absolute; bottom: 2px; right: 4px; font-size: 11px; font-weight: bold;
+    color: #fff; font-family: monospace; text-shadow: 0 1px 2px #000;
+  }
+  .cd-overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.72);
+    display: none; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: bold; color: #fff; font-family: monospace;
+  }
+
+  /* 右下角快捷键提示 */
+  .hud-bottom-right {
+    position: absolute; bottom: 18px; right: 18px;
+    font-size: 11px; color: rgba(232,226,213,0.72); text-align: right;
+    line-height: 1.6; text-shadow: 0 1px 3px #000; font-family: sans-serif;
+  }
+  .hud-bottom-right kbd {
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(212,175,55,0.4);
+    padding: 1px 5px; border-radius: 3px; color: var(--gold-bright); font-family: monospace;
+  }
+
+  /* 魂系 Boss 血条 */
+  #boss-hud {
+    position: absolute; bottom: 92px; left: 50%; transform: translateX(-50%);
+    width: min(620px, 86vw); display: none; text-align: center;
+  }
+  #boss-name {
+    font-size: 18px; letter-spacing: 4px; color: #f5d76e;
+    text-shadow: 0 2px 8px #000; margin-bottom: 6px;
+  }
+  .boss-bar-wrap {
+    height: 16px; background: rgba(12,6,6,0.9); border: 1px solid var(--gold);
+    box-shadow: 0 0 18px rgba(0,0,0,0.9); position: relative; overflow: hidden;
+  }
+  #boss-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #6e0b0b, #c91e1e, #ff4d4d); transition: width 0.15s; }
+  .boss-poise-wrap {
+    height: 5px; width: 70%; margin: 4px auto 0; background: rgba(0,0,0,0.8);
+    border: 1px solid rgba(212,175,55,0.4);
+  }
+  #boss-poise-fill { height: 100%; width: 100%; background: #f5c542; transition: width 0.15s; }
+
+  /* 交互提示 & 准星 & 飘字 */
+  #interact-prompt {
+    position: absolute; bottom: 165px; left: 50%; transform: translateX(-50%);
+    padding: 8px 20px; font-size: 14px; color: var(--gold-bright);
+    display: none; letter-spacing: 1px;
+  }
+  #crosshair {
+    position: absolute; top: 50%; left: 50%; width: 6px; height: 6px;
+    transform: translate(-50%, -50%); border-radius: 50%;
+    background: rgba(255,255,255,0.45); border: 1px solid rgba(0,0,0,0.6);
+  }
+  #lock-reticle {
+    position: fixed; width: 34px; height: 34px; margin: -17px 0 0 -17px;
+    border: 2px solid var(--gold-bright); border-radius: 50%;
+    box-shadow: 0 0 10px var(--gold); display: none; pointer-events: none; z-index: 25;
+  }
+  #lock-reticle::after {
+    content: ""; position: absolute; top: 50%; left: 50%; width: 6px; height: 6px;
+    transform: translate(-50%, -50%); background: #ff3b3b; border-radius: 50%;
+  }
+  #floating-texts { position: fixed; inset: 0; pointer-events: none; z-index: 24; overflow: hidden; }
+  .dmg-num {
+    position: absolute; font-weight: bold; font-family: sans-serif;
+    text-shadow: 0 2px 4px #000; pointer-events: none;
+    animation: floatUp 0.9s ease-out forwards;
+  }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translate(-50%, 0) scale(1.1); }
+    100% { opacity: 0; transform: translate(-50%, -48px) scale(0.9); }
+  }
+
+  /* 通知横幅（成就、区域、升级、死亡、胜利） */
+  #banner-notify {
+    position: fixed; top: 22%; left: 50%; transform: translateX(-50%);
+    z-index: 60; pointer-events: none; text-align: center;
+    opacity: 0; transition: opacity 0.4s ease;
+  }
+  #banner-notify.show { opacity: 1; }
+  #banner-title {
+    font-size: 32px; letter-spacing: 6px; color: var(--gold-bright);
+    text-shadow: 0 4px 16px rgba(0,0,0,0.95);
+  }
+  #banner-sub { font-size: 14px; color: var(--text-main); letter-spacing: 2px; margin-top: 4px; }
+
+  #toast-container {
+    position: fixed; top: 90px; left: 50%; transform: translateX(-50%);
+    z-index: 70; display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+  }
+  .toast {
+    padding: 7px 16px; font-size: 13px; color: var(--gold-bright);
+    background: rgba(14,15,20,0.92); border: 1px solid var(--gold);
+    border-radius: 3px; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,0.8);
+  }
+
+  /* 模态窗口 */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 80; background: rgba(4,5,8,0.72);
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal-box {
+    width: min(860px, 95vw); max-height: 88vh; overflow-y: auto;
+    padding: 22px 26px; position: relative;
+  }
+  .modal-header {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid var(--gold-dim); padding-bottom: 12px; margin-bottom: 16px;
+  }
+  .modal-header h2 { font-size: 20px; letter-spacing: 3px; color: var(--gold-bright); }
+  .close-btn {
+    background: none; border: none; color: var(--text-muted); font-size: 22px; cursor: pointer;
+  }
+  .close-btn:hover { color: var(--gold-bright); }
+
+  /* 背包与装备网格 */
+  .inv-layout { display: grid; grid-template-columns: 270px 1fr; gap: 20px; }
+  @media (max-width: 720px) { .inv-layout { grid-template-columns: 1fr; } }
+  .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px; }
+  .equip-slot {
+    padding: 8px 10px; margin-bottom: 8px; background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(212,175,55,0.3); border-radius: 3px; font-size: 12px;
+  }
+  .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; }
+  .item-card {
+    padding: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 4px; font-size: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  }
+  .rarity-common { border-color: var(--common); color: var(--common); }
+  .rarity-rare { border-color: var(--rare); color: var(--rare); }
+  .rarity-epic { border-color: var(--epic); color: var(--epic); }
+  .rarity-legendary { border-color: var(--legendary); color: var(--legendary); box-shadow: 0 0 10px rgba(255,153,0,0.2); }
+
+  /* 天赋树 */
+  .talent-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 720px) { .talent-grid { grid-template-columns: 1fr; } }
+  .talent-col { background: rgba(255,255,255,0.02); border: 1px solid rgba(212,175,55,0.25); padding: 12px; border-radius: 4px; }
+  .talent-col h3 { text-align: center; color: var(--gold); margin-bottom: 12px; font-size: 16px; letter-spacing: 2px; }
+  .talent-node {
+    padding: 10px; margin-bottom: 10px; border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 4px; background: rgba(15,16,22,0.85); cursor: pointer; transition: 0.15s;
+  }
+  .talent-node.unlocked { border-color: var(--gold-bright); background: rgba(70,55,20,0.35); }
+  .talent-node:hover { border-color: var(--gold); }
+
+  /* 世界大地图 */
+  #worldmap-canvas {
+    width: 100%; height: 420px; border: 1px solid var(--gold-dim);
+    border-radius: 4px; cursor: crosshair; background: #0c0e14;
+  }
+
+  /* 对话框 */
+  .dialogue-box { width: min(680px, 94vw); }
+  .dialogue-text {
+    font-size: 15px; line-height: 1.7; color: var(--text-main);
+    padding: 14px; background: rgba(0,0,0,0.35); border-left: 3px solid var(--gold);
+    margin-bottom: 16px;
+  }
+  .dialogue-options { display: flex; flex-direction: column; gap: 8px; }
+
+  /* 拍照模式提示 */
+  #photo-hint {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    z-index: 90; padding: 6px 14px; font-size: 12px; display: none;
+  }
+
+  /* 死亡/胜利覆盖层 */
+  #death-screen {
+    position: fixed; inset: 0; z-index: 95; background: rgba(20, 0, 0, 0.78);
+    display: none; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+  }
+  #death-screen h1 { font-size: 52px; color: #c91e1e; letter-spacing: 10px; text-shadow: 0 0 25px #000; }
+
+  @keyframes fadeInDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+
+<div id="game-container"></div>
+
+<!-- 主菜单 -->
+<div id="main-menu">
+  <div class="title-box">
+    <div class="title-sub">AETHERFALL : CHRONICLES OF ASH</div>
+    <h1 class="title-main">苍穹陨落：灰烬编年史</h1>
+    <div class="title-divider"></div>
+    <p style="color: var(--text-muted); font-size: 13px; letter-spacing: 2px;">3D 开放世界暗黑奇幻动作角色扮演游戏</p>
+  </div>
+  <div class="menu-buttons">
+    <button class="btn" id="btn-new-game">开始新征程</button>
+    <button class="btn" id="btn-continue" style="display:none;">继续游戏</button>
+    <button class="btn" id="btn-menu-settings">画质与控制设置</button>
+  </div>
+  <div class="menu-footer">
+    点击画面锁定视角 或 按住鼠标右键拖动旋转 · 全程序化 3D 渲染与 Web Audio 引擎
+  </div>
+</div>
+
+<!-- 战斗 HUD -->
+<div id="hud">
+  <div class="hud-top-left">
+    <div class="level-badge">
+      <span>LV</span>
+      <span id="hud-level">1</span>
+    </div>
+    <div>
+      <div class="bars-container">
+        <div class="bar-wrap">
+          <div class="bar-trail" id="hp-trail" style="width:100%"></div>
+          <div class="bar-fill" id="hp-fill" style="width:100%"></div>
+          <div class="bar-text" id="hp-text">150 / 150</div>
+        </div>
+        <div class="bar-wrap sm">
+          <div class="bar-fill" id="mp-fill" style="width:100%"></div>
+          <div class="bar-text" id="mp-text">100 / 100</div>
+        </div>
+        <div class="bar-wrap sm">
+          <div class="bar-fill" id="st-fill" style="width:100%"></div>
+          <div class="bar-text" id="st-text">100 / 100</div>
+        </div>
+      </div>
+      <div class="env-info">
+        <span id="hud-time">☀ 08:00</span>
+        <span id="hud-weather">晴朗</span>
+        <span id="hud-gold" style="color:var(--gold-bright)">💰 120</span>
+        <span id="hud-fps">FPS: 60</span>
+      </div>
+      <div id="buff-bar"></div>
+    </div>
+  </div>
+
+  <div class="hud-top-right">
+    <div class="minimap-frame">
+      <canvas id="minimap-canvas" width="156" height="156"></canvas>
+      <div class="minimap-zone" id="hud-zone">圣灰营地</div>
+    </div>
+    <div class="quest-tracker" id="hud-quest-tracker">
+      <h4>当前任务</h4>
+      <p id="hud-quest-text">与营地的「编年史长老」对话</p>
+    </div>
+  </div>
+
+  <div id="boss-hud">
+    <div id="boss-name">焚烬巨像 · 玛尔戈斯</div>
+    <div class="boss-bar-wrap"><div id="boss-hp-fill"></div></div>
+    <div class="boss-poise-wrap"><div id="boss-poise-fill"></div></div>
+  </div>
+
+  <div id="interact-prompt" class="panel">按 [E] 交互</div>
+  <div id="crosshair"></div>
+
+  <div class="hud-bottom-left">
+    <div class="weapon-slots">
+      <div class="slot-box active" id="wslot-0" onclick="game.switchWeapon(0)" title="大剑 (Z)">
+        <span class="slot-key">Z</span><span class="slot-icon">🗡️</span><span class="slot-label">大剑</span>
+      </div>
+      <div class="slot-box" id="wslot-1" onclick="game.switchWeapon(1)" title="双刃 (X)">
+        <span class="slot-key">X</span><span class="slot-icon">⚔️</span><span class="slot-label">双刃</span>
+      </div>
+      <div class="slot-box" id="wslot-2" onclick="game.switchWeapon(2)" title="法杖 (C)">
+        <span class="slot-key">C</span><span class="slot-icon">🪄</span><span class="slot-label">法杖</span>
+      </div>
+    </div>
+    <div class="skill-slots">
+      <div class="slot-box" id="sk-0" onclick="game.castSkill(0)" title="烈焰旋风斩 (1)">
+        <span class="slot-key">1</span><span class="slot-icon">🔥</span><span class="slot-label">旋风斩</span>
+        <div class="cd-overlay" id="sk-cd-0"></div>
+      </div>
+      <div class="slot-box" id="sk-1" onclick="game.castSkill(1)" title="陨星坠落 (2)">
+        <span class="slot-key">2</span><span class="slot-icon">☄️</span><span class="slot-label">陨星</span>
+        <div class="cd-overlay" id="sk-cd-1"></div>
+      </div>
+      <div class="slot-box" id="sk-2" onclick="game.castSkill(2)" title="霜寒瞬步 (3)">
+        <span class="slot-key">3</span><span class="slot-icon">❄️</span><span class="slot-label">霜步</span>
+        <div class="cd-overlay" id="sk-cd-2"></div>
+      </div>
+      <div class="slot-box" id="sk-3" onclick="game.castSkill(3)" title="圣光庇护 (4)">
+        <span class="slot-key">4</span><span class="slot-icon">✨</span><span class="slot-label">庇护</span>
+        <div class="cd-overlay" id="sk-cd-3"></div>
+      </div>
+    </div>
+    <div class="potion-slots">
+      <div class="slot-box" onclick="game.usePotion('hp')" title="生命药水 (Q)">
+        <span class="slot-key">Q</span><span class="slot-icon">🧪</span><span class="slot-label">生命</span>
+        <span class="slot-count" id="pot-hp">5</span>
+      </div>
+      <div class="slot-box" onclick="game.usePotion('mp')" title="法力药水 (R)">
+        <span class="slot-key">R</span><span class="slot-icon">💧</span><span class="slot-label">法力</span>
+        <span class="slot-count" id="pot-mp">3</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-bottom-right">
+    <div><kbd>WASD</kbd> 移动 · <kbd>Shift</kbd> 冲刺 · <kbd>Space</kbd> 闪避</div>
+    <div><kbd>左键</kbd> 连击 · <kbd>Shift+左键</kbd> 重击 · <kbd>F / 右键</kbd> 格挡弹反</div>
+    <div><kbd>Tab</kbd> 锁定 · <kbd>I</kbd> 背包 · <kbd>K</kbd> 天赋 · <kbd>M</kbd> 地图 · <kbd>J</kbd> 任务 · <kbd>P</kbd> 拍照 · <kbd>ESC</kbd> 菜单</div>
+  </div>
+</div>
+
+<div id="lock-reticle"></div>
+<div id="floating-texts"></div>
+<div id="toast-container"></div>
+<div id="banner-notify">
+  <div id="banner-title"></div>
+  <div id="banner-sub"></div>
+</div>
+<div id="photo-hint" class="panel">📷 拍照模式：拖动旋转镜头 · 滚轮缩放 · 按 [P] 或 [ESC] 退出</div>
+
+<!-- 死亡界面 -->
+<div id="death-screen">
+  <h1>你已陨落</h1>
+  <p style="color: var(--text-muted); letter-spacing: 2px;">灰烬终将重燃，你的意志尚未消散</p>
+  <button class="btn" onclick="game.respawnAtBonfire()">在圣灰篝火重生</button>
+</div>
+
+<!-- 背包与属性面板 (I) -->
+<div class="modal-overlay" id="modal-inventory">
+  <div class="modal-box panel">
+    <div class="modal-header">
+      <h2>角色与行囊 [I]</h2>
+      <button class="close-btn" onclick="game.closeModals()">✕</button>
+    </div>
+    <div class="inv-layout">
+      <div>
+        <h3 class="gold-text" style="font-size:15px; margin-bottom:8px;">基础属性 (剩余点数: <span id="stat-points">0</span>)</h3>
+        <div class="stat-row"><span>力量 (物理攻击)</span><span><b id="st-str">10</b> <button class="btn" style="padding:2px 7px" onclick="game.addStat('str')">+</button></span></div>
+        <div class="stat-row"><span>体力 (生命与防御)</span><span><b id="st-vit">10</b> <button class="btn" style="padding:2px 7px" onclick="game.addStat('vit')">+</button></span></div>
+        <div class="stat-row"><span>敏捷 (暴击与精力)</span><span><b id="st-agi">10</b> <button class="btn" style="padding:2px 7px" onclick="game.addStat('agi')">+</button></span></div>
+        <div class="stat-row"><span>智力 (法力与技能)</span><span><b id="st-int">10</b> <button class="btn" style="padding:2px 7px" onclick="game.addStat('int')">+</button></span></div>
+        <div style="margin:12px 0; font-size:12px; color:var(--text-muted); line-height:1.6;" id="derived-stats"></div>
+        <h3 class="gold-text" style="font-size:15px; margin:12px 0 8px;">当前穿戴</h3>
+        <div class="equip-slot" id="eq-weapon">武器：无</div>
+        <div class="equip-slot" id="eq-armor">防具：无</div>
+        <div class="equip-slot" id="eq-talisman">护符：无</div>
+      </div>
+      <div>
+        <div style="display:flex; justify-content:space-between; margin-bottom:10px; font-size:13px;">
+          <span>金币：<b class="gold-text" id="inv-gold">0</b></span>
+          <span>星铁矿石：<b style="color:#7ec8e3" id="inv-ore">0</b></span>
+          <span>幽光草药：<b style="color:#6be37a" id="inv-herb">0</b></span>
+        </div>
+        <div class="item-grid" id="inv-grid"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 天赋树面板 (K) -->
+<div class="modal-overlay" id="modal-talents">
+  <div class="modal-box panel">
+    <div class="modal-header">
+      <h2>灰烬天赋树 [K] · 可用点数：<span id="talent-pts" style="color:#fff">1</span></h2>
+      <button class="close-btn" onclick="game.closeModals()">✕</button>
+    </div>
+    <div class="talent-grid" id="talent-grid"></div>
+  </div>
+</div>
+
+<!-- 世界大地图 (M) -->
+<div class="modal-overlay" id="modal-map">
+  <div class="modal-box panel">
+    <div class="modal-header">
+      <h2>苍穹世界地图 [M] · 点击已激活篝火可快速传送</h2>
+      <button class="close-btn" onclick="game.closeModals()">✕</button>
+    </div>
+    <canvas id="worldmap-canvas" width="800" height="420"></canvas>
+    <div style="display:flex; justify-content:space-between; margin-top:10px; font-size:12px; color:var(--text-muted);">
+      <span>🔵 篝火传送点 · 🟢 营地 NPC · 🔴 敌人 · 🟡 玩家位置 · 🔥 Boss 祭坛</span>
+      <span id="map-coords">坐标: (0, 0)</span>
+    </div>
+  </div>
+</div>
+
+<!-- 任务与成就日志 (J) -->
+<div class="modal-overlay" id="modal-quests">
+  <div class="modal-box panel">
+    <div class="modal-header">
+      <h2>编年史任务与成就 [J]</h2>
+      <button class="close-btn" onclick="game.closeModals()">✕</button>
+    </div>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:18px;">
+      <div>
+        <h3 class="gold-text" style="margin-bottom:10px;">任务列表</h3>
+        <div id="quest-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </div>
+      <div>
+        <h3 class="gold-text" style="margin-bottom:10px;">已解锁成就</h3>
+        <div id="ach-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- NPC / 篝火对话面板 -->
+<div class="modal-overlay" id="modal-dialogue">
+  <div class="modal-box panel dialogue-box">
+    <div class="modal-header">
+      <h2 id="dlg-title">编年史长老</h2>
+      <button class="close-btn" onclick="game.closeModals()">✕</button>
+    </div>
+    <div class="dialogue-text" id="dlg-text"></div>
+    <div class="dialogue-options" id="dlg-options"></div>
+  </div>
+</div>
+
+<!-- 设置与暂停菜单 (ESC) -->
+<div class="modal-overlay" id="modal-settings">
+  <div class="modal-box panel" style="width:min(540px, 94vw);">
+    <div class="modal-header">
+      <h2>系统设置与暂停 [ESC]</h2>
+      <button class="close-btn" onclick="game.closeModals()">✕</button>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:14px; font-size:14px;">
+      <div class="stat-row">
+        <span>画面品质</span>
+        <select id="set-quality" class="btn" style="padding:4px 10px;" onchange="game.applyQuality(this.value)">
+          <option value="high">高 (高清阴影/完整粒子)</option>
+          <option value="medium" selected>中 (平衡推荐)</option>
+          <option value="low">低 (极致流畅)</option>
+        </select>
+      </div>
+      <div class="stat-row">
+        <span>动态天气控制</span>
+        <select id="set-weather" class="btn" style="padding:4px 10px;" onchange="game.setWeather(this.value)">
+          <option value="auto">自动循环</option>
+          <option value="clear">晴朗</option>
+          <option value="rain">细雨</option>
+          <option value="ash">火山灰烬风暴</option>
+        </select>
+      </div>
+      <div class="stat-row">
+        <span>主音量</span>
+        <input type="range" min="0" max="1" step="0.05" value="0.7" oninput="audio.setVolume('master', this.value)">
+      </div>
+      <div class="stat-row">
+        <span>背景音乐</span>
+        <input type="range" min="0" max="1" step="0.05" value="0.5" oninput="audio.setVolume('music', this.value)">
+      </div>
+      <div class="stat-row">
+        <span>战斗音效</span>
+        <input type="range" min="0" max="1" step="0.05" value="0.8" oninput="audio.setVolume('sfx', this.value)">
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
+        <button class="btn" onclick="game.saveGame(true)">手动存档</button>
+        <button class="btn" onclick="game.closeModals()">继续冒险</button>
+        <button class="btn btn-danger" onclick="game.returnToTitle()">返回主菜单</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================================
+   1. 程序化 Web Audio API 引擎 (无外部音频依赖)
+   ============================================================================ */
+class AudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.masterGain = null;
+    this.musicGain = null;
+    this.sfxGain = null;
+    this.vol = { master: 0.7, music: 0.5, sfx: 0.8 };
+    this.bgmMode = 'none'; // 'ambient' | 'boss'
+    this.bgmTimer = null;
+    this.initialized = false;
+  }
+
+  init() {
+    if (this.initialized) {
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      return;
+    }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC();
+      this.masterGain = this.ctx.createGain();
+      this.musicGain = this.ctx.createGain();
+      this.sfxGain = this.ctx.createGain();
+      this.masterGain.gain.value = this.vol.master;
+      this.musicGain.gain.value = this.vol.music;
+      this.sfxGain.gain.value = this.vol.sfx;
+      this.musicGain.connect(this.masterGain);
+      this.sfxGain.connect(this.masterGain);
+      this.masterGain.connect(this.ctx.destination);
+      this.initialized = true;
+      this.startAmbientWind();
+      this.setBGM('ambient');
+    } catch (e) { console.warn('Audio init skipped:', e); }
+  }
+
+  setVolume(type, val) {
+    this.vol[type] = parseFloat(val);
+    if (!this.initialized) return;
+    if (type === 'master') this.masterGain.gain.setTargetAtTime(this.vol.master, this.ctx.currentTime, 0.05);
+    if (type === 'music') this.musicGain.gain.setTargetAtTime(this.vol.music, this.ctx.currentTime, 0.05);
+    if (type === 'sfx') this.sfxGain.gain.setTargetAtTime(this.vol.sfx, this.ctx.currentTime, 0.05);
+  }
+
+  startAmbientWind() {
+    if (!this.initialized) return;
+    const bufferSize = this.ctx.sampleRate * 2;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+    noise.loop = true;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 260;
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0.06;
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.musicGain);
+    noise.start();
+  }
+
+  setBGM(mode) {
+    if (!this.initialized || this.bgmMode === mode) return;
+    this.bgmMode = mode;
+    if (this.bgmTimer) clearInterval(this.bgmTimer);
+    let step = 0;
+    const ambientChords = [
+      [110, 164.8, 220, 261.6], // Am
+      [87.3, 130.8, 174.6, 220], // F
+      [98, 146.8, 196, 246.9],   // G
+      [82.4, 123.5, 164.8, 196]  // Em
+    ];
+    const bossBass = [73.4, 73.4, 87.3, 65.4, 73.4, 73.4, 98.0, 82.4];
+
+    if (mode === 'ambient') {
+      const playPad = () => {
+        if (!this.ctx || this.ctx.state !== 'running') return;
+        const chord = ambientChords[step % ambientChords.length];
+        step++;
+        const now = this.ctx.currentTime;
+        chord.forEach(freq => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.value = freq;
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.04, now + 1.2);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 4.2);
+          osc.connect(g); g.connect(this.musicGain);
+          osc.start(now); osc.stop(now + 4.3);
+        });
+      };
+      playPad();
+      this.bgmTimer = setInterval(playPad, 4000);
+    } else if (mode === 'boss') {
+      const playBeat = () => {
+        if (!this.ctx || this.ctx.state !== 'running') return;
+        const now = this.ctx.currentTime;
+        // 史诗战鼓
+        const kick = this.ctx.createOscillator();
+        const kg = this.ctx.createGain();
+        kick.frequency.setValueAtTime(120, now);
+        kick.frequency.exponentialRampToValueAtTime(36, now + 0.18);
+        kg.gain.setValueAtTime(0.28, now);
+        kg.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        kick.connect(kg); kg.connect(this.musicGain);
+        kick.start(now); kick.stop(now + 0.26);
+
+        // 铜管低音
+        if (step % 2 === 0) {
+          const freq = bossBass[(step / 2) % bossBass.length];
+          const osc = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const g = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.value = freq;
+          filter.type = 'lowpass';
+          filter.frequency.value = 420;
+          g.gain.setValueAtTime(0.09, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+          osc.connect(filter); filter.connect(g); g.connect(this.musicGain);
+          osc.start(now); osc.stop(now + 0.75);
+        }
+        step++;
+      };
+      playBeat();
+      this.bgmTimer = setInterval(playBeat, 380);
+    }
+  }
+
+  playSFX(type) {
+    if (!this.initialized || !this.ctx || this.ctx.state !== 'running') return;
+    const now = this.ctx.currentTime;
+    if (type === 'swing') {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(90, now + 0.14);
+      g.gain.setValueAtTime(0.16, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.connect(g); g.connect(this.sfxGain);
+      osc.start(now); osc.stop(now + 0.16);
+    } else if (type === 'hit' || type === 'crit') {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = type === 'crit' ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(type === 'crit' ? 210 : 140, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.15);
+      g.gain.setValueAtTime(type === 'crit' ? 0.3 : 0.22, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(g); g.connect(this.sfxGain);
+      osc.start(now); osc.stop(now + 0.17);
+    } else if (type === 'parry') {
+      [880, 1320, 2100].forEach(f => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = f;
+        g.gain.setValueAtTime(0.18, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.connect(g); g.connect(this.sfxGain);
+        osc.start(now); osc.stop(now + 0.46);
+      });
+    } else if (type === 'magic') {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(280, now);
+      osc.frequency.exponentialRampToValueAtTime(840, now + 0.25);
+      g.gain.setValueAtTime(0.18, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.connect(g); g.connect(this.sfxGain);
+      osc.start(now); osc.stop(now + 0.3);
+    } else if (type === 'explode') {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(100, now);
+      osc.frequency.exponentialRampToValueAtTime(24, now + 0.45);
+      g.gain.setValueAtTime(0.32, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+      osc.connect(g); g.connect(this.sfxGain);
+      osc.start(now); osc.stop(now + 0.5);
+    } else if (type === 'dodge') {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(180, now);
+      osc.frequency.exponentialRampToValueAtTime(420, now + 0.12);
+      g.gain.setValueAtTime(0.12, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      osc.connect(g); g.connect(this.sfxGain);
+      osc.start(now); osc.stop(now + 0.15);
+    } else if (type === 'levelup' || type === 'chest') {
+      const notes = type === 'levelup' ? [261.6, 329.6, 392, 523.2] : [440, 554.4, 659.2];
+      notes.forEach((n, i) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = n;
+        g.gain.setValueAtTime(0.16, now + i * 0.09);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.45);
+        osc.connect(g); g.connect(this.sfxGain);
+        osc.start(now + i * 0.09); osc.stop(now + i * 0.09 + 0.46);
+      });
+    } else if (type === 'ui') {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 620;
+      g.gain.setValueAtTime(0.08, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.connect(g); g.connect(this.sfxGain);
+      osc.start(now); osc.stop(now + 0.07);
+    }
+  }
+}
+const audio = new AudioEngine();
+
+/* ============================================================================
+   2. 程序化 Canvas 纹理生成器 (零外部图片)
+   ============================================================================ */
+const Textures = {
+  create(size, drawFn, repeat = 1) {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    drawFn(c.getContext('2d'), size);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeat, repeat);
+    return tex;
+  },
+  init() {
+    this.ground = this.create(256, (ctx, s) => {
+      ctx.fillStyle = '#4a4a4a'; ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 3500; i++) {
+        const v = 50 + Math.random() * 55;
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(Math.random() * s, Math.random() * s, 3, 3);
+      }
+    }, 28);
+
+    this.stone = this.create(256, (ctx, s) => {
+      ctx.fillStyle = '#4c4f57'; ctx.fillRect(0, 0, s, s);
+      ctx.strokeStyle = '#25272b'; ctx.lineWidth = 4;
+      for (let y = 0; y < s; y += 32) {
+        const off = (y / 32) % 2 === 0 ? 0 : 32;
+        for (let x = -32; x < s; x += 64) {
+          ctx.fillStyle = `rgb(${68+Math.random()*20},${70+Math.random()*20},${76+Math.random()*20})`;
+          ctx.fillRect(x + off, y, 62, 30);
+          ctx.strokeRect(x + off, y, 62, 30);
+        }
+      }
+    }, 2);
+
+    this.wood = this.create(128, (ctx, s) => {
+      ctx.fillStyle = '#5c3c24'; ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 60; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#4a2e1a' : '#6e4a2e';
+        ctx.fillRect(0, Math.random() * s, s, 2 + Math.random() * 3);
+      }
+    }, 1);
+
+    this.lava = this.create(256, (ctx, s) => {
+      ctx.fillStyle = '#260804'; ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 45; i++) {
+        const x = Math.random() * s, y = Math.random() * s, r = 10 + Math.random() * 28;
+        const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+        g.addColorStop(0, '#ffea54'); g.addColorStop(0.4, '#ff4500'); g.addColorStop(1, 'rgba(38,8,4,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      }
+    }, 4);
+  }
+};
+
+/* ============================================================================
+   3. 地形高度函数与地貌区判定
+   ============================================================================ */
+function getTerrainHeight(x, z) {
+  // 圣灰营地 (0, 0) 平坦安全区
+  const distCamp = Math.hypot(x, z);
+  if (distCamp < 24) return 0;
+
+  // 火山 Boss 竞技场 (0, -125) 平坦圆形祭坛
+  const distBoss = Math.hypot(x, z + 125);
+  if (distBoss < 28) return 4.5;
+
+  // 基础丘陵起伏
+  let h = Math.sin(x * 0.035) * Math.cos(z * 0.035) * 4.5 + Math.sin(x * 0.08 + z * 0.06) * 1.4;
+  // 越往北（火山方向）地势略微升高
+  if (z < -60) h += Math.min(6, (-z - 60) * 0.08);
+
+  // 平滑过渡到营地与Boss场
+  if (distCamp < 38) {
+    const t = (distCamp - 24) / 14;
+    h *= t * t * (3 - 2 * t);
+  }
+  if (distBoss < 42) {
+    const t = (distBoss - 28) / 14;
+    const s = t * t * (3 - 2 * t);
+    h = 4.5 * (1 - s) + h * s;
+  }
+  return h;
+}
+
+function getZoneName(x, z) {
+  if (Math.hypot(x, z) < 32) return '圣灰营地';
+  if (z < -90) return '灰烬火山祭坛';
+  if (x < 0) return '幽语古林';
+  return '古代圣殿废墟';
+}
+
+/* ============================================================================
+   4. RPG 数据定义（装备、天赋、任务、成就）
+   ============================================================================ */
+const RARITY_LABEL = { common: '普通', rare: '精良', epic: '史诗', legendary: '传说' };
+
+const TALENTS = [
+  // 狂战
+  { id: 'b1', branch: '狂战', name: '嗜血重击', desc: '物理攻击力 +15%', effect: p => p.bonusAtk += 0.15 },
+  { id: 'b2', branch: '狂战', name: '生命汲取', desc: '每次近战命中回复 4% 最大生命', effect: p => p.lifesteal += 0.04 },
+  { id: 'b3', branch: '狂战', name: '不屈战意', desc: '最大生命值 +80，防御 +8', effect: p => { p.bonusHp += 80; p.bonusDef += 8; } },
+  { id: 'b4', branch: '狂战', name: '破甲狂怒', desc: '重击伤害额外 +35% 并大幅削减架势', effect: p => p.heavyBonus += 0.35 },
+  // 影舞
+  { id: 's1', branch: '影舞', name: '致命韵律', desc: '暴击率 +12%', effect: p => p.bonusCrit += 0.12 },
+  { id: 's2', branch: '影舞', name: '疾风步法', desc: '精力恢复速度 +35%，闪避消耗 -25%', effect: p => p.stamRegenMult += 0.35 },
+  { id: 's3', branch: '影舞', name: '弹反大师', desc: '精准弹反回复 25 法力与 20 生命', effect: p => p.parryHeal = true },
+  { id: 's4', branch: '影舞', name: '影杀暴击', desc: '暴击伤害倍率提升至 2.2 倍', effect: p => p.critMult = 2.2 },
+  // 秘法
+  { id: 'm1', branch: '秘法', name: '奥术涌流', desc: '最大法力 +50，法力自动恢复 +50%', effect: p => { p.bonusMp += 50; p.mpRegenMult += 0.5; } },
+  { id: 'm2', branch: '秘法', name: '元素亲和', desc: '所有主动技能伤害 +25%', effect: p => p.skillDmgMult += 0.25 },
+  { id: 'm3', branch: '秘法', name: '急速冷却', desc: '所有技能冷却时间减少 20%', effect: p => p.cdr += 0.2 },
+  { id: 'm4', branch: '秘法', name: '苍穹圣印', desc: '圣光庇护持续时间翻倍且护盾更强', effect: p => p.shieldMastery = true }
+];
+
+const SHOP_ITEMS = [
+  { id: 'sh_w1', name: '精钢斩首大剑', slot: 'weapon', rarity: 'rare', atk: 24, crit: 5, level: 0, price: 180 },
+  { id: 'sh_a1', name: '圣殿骑士板甲', slot: 'armor', rarity: 'rare', def: 18, hp: 65, level: 0, price: 200 },
+  { id: 'sh_t1', name: '苍穹魔导护符', slot: 'talisman', rarity: 'epic', atk: 12, mp: 45, crit: 8, level: 0, price: 320 }
+];
+
+/* ============================================================================
+   5. 主游戏核心类 AetherfallGame
+   ============================================================================ */
+class AetherfallGame {
+  constructor() {
+    this.started = false;
+    this.paused = false;
+    this.photoMode = false;
+    this.timeScale = 1.0;
+    this.hitStopTimer = 0;
+    this.shakeTime = 0;
+    this.shakeIntensity = 0;
+    this.clock = new THREE.Clock();
+    this.fpsFrames = 0;
+    this.fpsTimer = 0;
+
+    // 昼夜与天气
+    this.worldTime = 8.5; // 0-24小时
+    this.weatherMode = 'auto';
+    this.currentWeather = 'clear';
+    this.weatherTimer = 45;
+
+    // 玩家与 RPG 状态
+    this.resetState();
+
+    // 输入与相机
+    this.keys = {};
+    this.camYaw = 0;
+    this.camPitch = 0.35;
+    this.camDist = 7.5;
+    this.isRightDragging = false;
+    this.isPointerLocked = false;
+    this.lastMouseX = 0;
+    this.lastMouseY = 0;
+    this.lockedEnemy = null;
+
+    // 世界实体集合
+    this.enemies = [];
+    this.npcs = [];
+    this.bonfires = [];
+    this.interactables = []; // 宝箱、矿石、草药、木箱
+    this.projectiles = [];
+    this.particles = [];
+    this.boss = null;
+    this.torches = [];
+
+    this.initThree();
+    this.buildWorld();
+    this.buildPlayerMesh();
+    this.bindEvents();
+    this.checkSaveAvailable();
+  }
+
+  resetState() {
+    this.player = {
+      pos: new THREE.Vector3(0, 0, 10),
+      vel: new THREE.Vector3(),
+      rotY: Math.PI,
+      level: 1, xp: 0, xpNext: 100,
+      statPoints: 0, talentPoints: 1,
+      stats: { str: 10, vit: 10, agi: 10, int: 10 },
+      talents: [],
+      hp: 150, maxHp: 150,
+      mp: 100, maxMp: 100,
+      stamina: 100, maxStamina: 100,
+      gold: 120, ore: 2, herb: 1,
+      potions: { hp: 5, mp: 3 },
+      weaponIdx: 0, // 0大剑 1双刃 2法杖
+      equipment: {
+        weapon: { id: 'init_w', name: '灰烬铁剑', slot: 'weapon', rarity: 'common', atk: 14, crit: 3, level: 0 },
+        armor: { id: 'init_a', name: '旅者皮甲', slot: 'armor', rarity: 'common', def: 8, hp: 30, level: 0 },
+        talisman: { id: 'init_t', name: '微光余烬', slot: 'talisman', rarity: 'common', atk: 3, mp: 15, crit: 2, level: 0 }
+      },
+      inventory: [
+        { id: 'inv_1', name: '幽影双匕', slot: 'weapon', rarity: 'rare', atk: 19, crit: 12, level: 0 }
+      ],
+      // 战斗状态
+      attackTimer: 0, comboStep: 0, comboReset: 0,
+      dodgeTimer: 0, iFrameTimer: 0,
+      blocking: false, parryWindow: 0,
+      shieldTimer: 0,
+      skillCD: [0, 0, 0, 0],
+      alive: true,
+      lastZone: '圣灰营地'
+    };
+
+    this.quests = [
+      { id: 'q_main1', title: '主线：清理幽语古林', desc: '前往西侧的幽语古林，击败 3 只腐化怪物，向编年史长老回报。', target: 3, progress: 0, state: 'available', rewardGold: 150, rewardXp: 120 },
+      { id: 'q_main2', title: '主线：圣殿遗迹试炼', desc: '探索东侧的古代圣殿废墟，击败 2 名重甲骷髅骑士或秘法法师。', target: 2, progress: 0, state: 'locked', rewardGold: 260, rewardXp: 220 },
+      { id: 'q_main3', title: '终极讨伐：焚烬巨像', desc: '踏入北方灰烬火山祭坛，击败终极 Boss「焚烬巨像·玛尔戈斯」。', target: 1, progress: 0, state: 'locked', rewardGold: 800, rewardXp: 600 },
+      { id: 'q_side1', title: '支线：采集星铁矿石', desc: '在野外采集 3 块星铁矿石，用于铁匠霍伦的武器锻造。', target: 3, progress: 0, state: 'active', rewardGold: 100, rewardXp: 80 }
+    ];
+    this.achievements = [];
+    this.unlockedBonfires = ['camp'];
+    this.bossDefeated = false;
+    this.recalcStats(true);
+  }
+
+  recalcStats(fullHeal = false) {
+    const p = this.player;
+    const mod = { bonusAtk: 0, lifesteal: 0, bonusHp: 0, bonusDef: 0, heavyBonus: 0, bonusCrit: 0, stamRegenMult: 1, parryHeal: false, critMult: 1.75, bonusMp: 0, mpRegenMult: 1, skillDmgMult: 1, cdr: 0, shieldMastery: false };
+    p.talents.forEach(tid => {
+      const t = TALENTS.find(x => x.id === tid);
+      if (t) t.effect(mod);
+    });
+    this.mods = mod;
+
+    const eq = p.equipment;
+    const wAtk = (eq.weapon ? eq.weapon.atk + eq.weapon.level * 5 : 0);
+    const aDef = (eq.armor ? eq.armor.def + eq.armor.level * 3 : 0);
+    const aHp = (eq.armor ? (eq.armor.hp || 0) + eq.armor.level * 12 : 0);
+    const tAtk = (eq.talisman ? (eq.talisman.atk || 0) : 0);
+    const tMp = (eq.talisman ? (eq.talisman.mp || 0) : 0);
+    const eqCrit = ((eq.weapon?.crit || 0) + (eq.talisman?.crit || 0)) / 100;
+
+    p.maxHp = Math.round(100 + p.stats.vit * 12 + aHp + mod.bonusHp);
+    p.maxMp = Math.round(60 + p.stats.int * 8 + tMp + mod.bonusMp);
+    p.maxStamina = Math.round(80 + p.stats.agi * 5);
+    p.atk = Math.round((12 + p.stats.str * 2.4 + wAtk + tAtk) * (1 + mod.bonusAtk));
+    p.def = Math.round(4 + p.stats.vit * 0.8 + aDef + mod.bonusDef);
+    p.critChance = Math.min(0.85, 0.08 + p.stats.agi * 0.012 + eqCrit + mod.bonusCrit);
+
+    if (fullHeal) { p.hp = p.maxHp; p.mp = p.maxMp; p.stamina = p.maxStamina; }
+    else { p.hp = Math.min(p.hp, p.maxHp); p.mp = Math.min(p.mp, p.maxMp); }
+  }
+
+  /* ==========================================================================
+     Three.js 渲染器、光照、天空盒与世界场景构建
+     ========================================================================== */
+  initThree() {
+    Textures.init();
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x161a24);
+    this.scene.fog = new THREE.FogExp2(0x161a24, 0.0085);
+
+    this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 320);
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    document.getElementById('game-container').appendChild(this.renderer.domElement);
+
+    // 环境光 & 太阳/月亮光源
+    this.hemiLight = new THREE.HemisphereLight(0x8fa8c8, 0x2b241d, 0.55);
+    this.scene.add(this.hemiLight);
+
+    this.sunLight = new THREE.DirectionalLight(0xfff0d4, 1.15);
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.camera.near = 10;
+    this.sunLight.shadow.camera.far = 220;
+    const d = 55;
+    this.sunLight.shadow.camera.left = -d; this.sunLight.shadow.camera.right = d;
+    this.sunLight.shadow.camera.top = d; this.sunLight.shadow.camera.bottom = -d;
+    this.sunLight.shadow.bias = -0.0005;
+    this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight.target);
+
+    // 星空粒子
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = [];
+    for (let i = 0; i < 600; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.random() * Math.PI * 0.45;
+      const r = 210;
+      starPos.push(r * Math.sin(phi) * Math.cos(theta), r * Math.cos(phi) + 20, r * Math.sin(phi) * Math.sin(theta));
+    }
+    starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+    this.starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.4, transparent: true, opacity: 0 });
+    this.scene.add(new THREE.Points(starGeo, this.starMat));
+
+    // 天气粒子（雨滴 / 火山灰）
+    const wGeo = new THREE.BufferGeometry();
+    const wPos = new Float32Array(900 * 3);
+    for (let i = 0; i < 900; i++) {
+      wPos[i*3] = (Math.random() - 0.5) * 90;
+      wPos[i*3+1] = Math.random() * 40;
+      wPos[i*3+2] = (Math.random() - 0.5) * 90;
+    }
+    wGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3));
+    this.weatherMat = new THREE.PointsMaterial({ color: 0x99bbff, size: 0.25, transparent: true, opacity: 0 });
+    this.weatherSystem = new THREE.Points(wGeo, this.weatherMat);
+    this.scene.add(this.weatherSystem);
+  }
+
+  buildWorld() {
+    // 1. 顶点着色开放世界地形
+    const size = 340, segs = 110;
+    const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    const colors = [];
+    const col = new THREE.Color();
+
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i);
+      const y = getTerrainHeight(x, z);
+      pos.setY(i, y);
+
+      if (Math.hypot(x, z) < 28) col.setHex(0x524c44); // 营地石土
+      else if (z < -88) col.setHex(0x2b1e1c); // 火山黑岩
+      else if (x < 0) col.setHex(0x28402b); // 古林苔藓草地
+      else col.setHex(0x4b4a42); // 圣殿荒石
+      colors.push(col.r, col.g, col.b);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+      vertexColors: true, map: Textures.ground, roughness: 0.92, metalness: 0.05
+    }));
+    terrain.receiveShadow = true;
+    this.scene.add(terrain);
+
+    // 2. 圣灰营地建筑与篝火
+    this.createBonfire('camp', '圣灰营地篝火', 0, 0);
+    this.createBonfire('forest', '幽语古林篝火', -58, -32);
+    this.createBonfire('ruins', '古代圣殿篝火', 62, -38);
+
+    // 营地帐篷与铁匠铺
+    this.createCampBuilding(-14, -8, 0x5c3824, '铁匠铺');
+    this.createCampBuilding(14, -6, 0x3b4252, '长老帐篷');
+    this.createCampBuilding(12, 10, 0x4f3b4a, '行商货棚');
+
+    // 营地 NPC
+    this.createNPC('elder', '编年史长老', 8, -4, 0xd4af37);
+    this.createNPC('blacksmith', '铁匠霍伦', -10, -4, 0xc95b2e);
+    this.createNPC('merchant', '行商莉雅', 9, 8, 0x55a882);
+
+    // 3. 幽语古林树木与萤火
+    const trunkMat = new THREE.MeshStandardMaterial({ map: Textures.wood, roughness: 0.9 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x1d3b24, roughness: 0.85 });
+    for (let i = 0; i < 65; i++) {
+      const tx = -28 - Math.random() * 85;
+      const tz = 35 - Math.random() * 115;
+      if (Math.hypot(tx + 58, tz + 32) < 9) continue;
+      const ty = getTerrainHeight(tx, tz);
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.7, 5.5, 6), trunkMat);
+      trunk.position.y = 2.75; trunk.castShadow = true;
+      const crown = new THREE.Mesh(new THREE.ConeGeometry(2.8 + Math.random(), 7 + Math.random()*2, 7), leafMat);
+      crown.position.y = 7.2; crown.castShadow = true;
+      tree.add(trunk, crown);
+      tree.position.set(tx, ty, tz);
+      this.scene.add(tree);
+    }
+
+    // 4. 古代圣殿废墟石柱与巨型拱门
+    const stoneMat = new THREE.MeshStandardMaterial({ map: Textures.stone, roughness: 0.85 });
+    for (let i = 0; i < 16; i++) {
+      const rx = 32 + (i % 4) * 18 + (Math.random() - 0.5) * 5;
+      const rz = -12 - Math.floor(i / 4) * 20;
+      const ry = getTerrainHeight(rx, rz);
+      const h = 6 + Math.random() * 6;
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(2.2, h, 2.2), stoneMat);
+      pillar.position.set(rx, ry + h/2, rz);
+      pillar.castShadow = true; pillar.receiveShadow = true;
+      this.scene.add(pillar);
+    }
+    // 圣殿主拱门
+    const archY = getTerrainHeight(62, -52);
+    const archTop = new THREE.Mesh(new THREE.BoxGeometry(16, 2.5, 3), stoneMat);
+    archTop.position.set(62, archY + 11, -52); archTop.castShadow = true;
+    this.scene.add(archTop);
+
+    // 5. 灰烬火山祭坛熔岩池与结界石柱
+    this.lavaMesh = new THREE.Mesh(
+      new THREE.CircleGeometry(46, 32),
+      new THREE.MeshBasicMaterial({ map: Textures.lava })
+    );
+    this.lavaMesh.rotation.x = -Math.PI / 2;
+    this.lavaMesh.position.set(0, 3.6, -125);
+    this.scene.add(this.lavaMesh);
+
+    const arenaFloor = new THREE.Mesh(
+      new THREE.CylinderGeometry(27, 29, 1.2, 32),
+      new THREE.MeshStandardMaterial({ map: Textures.stone, color: 0x3b2d2b, roughness: 0.9 })
+    );
+    arenaFloor.position.set(0, 3.9, -125); arenaFloor.receiveShadow = true;
+    this.scene.add(arenaFloor);
+
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const px = Math.cos(ang) * 26, pz = -125 + Math.sin(ang) * 26;
+      const obelisk = new THREE.Mesh(new THREE.BoxGeometry(2, 9, 2), stoneMat);
+      obelisk.position.set(px, 8.5, pz); obelisk.castShadow = true;
+      this.scene.add(obelisk);
+    }
+
+    // 6. 探索要素：宝箱、矿石、草药、可破坏木箱
+    this.spawnInteractables();
+
+    // 7. 生成敌人与终极 Boss
+    this.spawnAllEnemies();
+  }
+
+  createCampBuilding(x, z, color, label) {
+    const y = getTerrainHeight(x, z);
+    const g = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.BoxGeometry(6, 3.5, 5), new THREE.MeshStandardMaterial({ map: Textures.wood, roughness: 0.9 }));
+    base.position.y = 1.75; base.castShadow = true; base.receiveShadow = true;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(4.8, 3, 4), new THREE.MeshStandardMaterial({ color, roughness: 0.8 }));
+    roof.position.y = 5; roof.rotation.y = Math.PI / 4; roof.castShadow = true;
+    g.add(base, roof);
+    g.position.set(x, y, z);
+    this.scene.add(g);
+  }
+
+  createBonfire(id, name, x, z) {
+    const y = getTerrainHeight(x, z);
+    const g = new THREE.Group();
+    const stones = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.28, 6, 10), new THREE.MeshStandardMaterial({ color: 0x444444 }));
+    stones.rotation.x = Math.PI / 2; stones.position.y = 0.2;
+    const sword = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.2, 0.08), new THREE.MeshStandardMaterial({ color: 0x999999, metalness: 0.8 }));
+    sword.position.y = 1.1; sword.rotation.z = 0.12;
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.5, 6), new THREE.MeshBasicMaterial({ color: 0xff6a00 }));
+    flame.position.y = 0.8;
+    const light = new THREE.PointLight(0xff7b29, 2.2, 22);
+    light.position.y = 2.0;
+    g.add(stones, sword, flame, light);
+    g.position.set(x, y, z);
+    this.scene.add(g);
+    this.torches.push(light);
+    this.bonfires.push({ id, name, pos: new THREE.Vector3(x, y, z), flame, light });
+  }
+
+  createNPC(id, name, x, z, robeColor) {
+    const y = getTerrainHeight(x, z);
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.55, 1.5, 8), new THREE.MeshStandardMaterial({ color: robeColor }));
+    body.position.y = 0.75; body.castShadow = true;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), new THREE.MeshStandardMaterial({ color: 0xebd1b7 }));
+    head.position.y = 1.72;
+    const halo = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.55, 16), new THREE.MeshBasicMaterial({ color: 0xd4af37, side: THREE.DoubleSide }));
+    halo.rotation.x = -Math.PI / 2; halo.position.y = 0.05;
+    g.add(body, head, halo);
+    g.position.set(x, y, z);
+    this.scene.add(g);
+    this.npcs.push({ id, name, pos: new THREE.Vector3(x, y, z), mesh: g });
+  }
+
+  spawnInteractables() {
+    const spots = [
+      { type: 'chest', x: -45, z: -22 }, { type: 'chest', x: 52, z: -28 }, { type: 'chest', x: -75, z: -55 },
+      { type: 'ore', x: -34, z: -12 }, { type: 'ore', x: 40, z: -18 }, { type: 'ore', x: -20, z: -72 }, { type: 'ore', x: 25, z: -78 },
+      { type: 'herb', x: -42, z: 8 }, { type: 'herb', x: -65, z: -15 },
+      { type: 'crate', x: 45, z: -34 }, { type: 'crate', x: 58, z: -42 }, { type: 'crate', x: 70, z: -25 }
+    ];
+    spots.forEach(s => {
+      const y = getTerrainHeight(s.x, s.z);
+      let mesh;
+      if (s.type === 'chest') {
+        mesh = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.85, 0.9), new THREE.MeshStandardMaterial({ color: 0x8c5a2b, metalness: 0.3 }));
+        mesh.position.set(s.x, y + 0.45, s.z);
+      } else if (s.type === 'ore') {
+        mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75), new THREE.MeshStandardMaterial({ color: 0x4db8ff, emissive: 0x0d3b66, metalness: 0.7 }));
+        mesh.position.set(s.x, y + 0.5, s.z);
+      } else if (s.type === 'herb') {
+        mesh = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.9, 5), new THREE.MeshStandardMaterial({ color: 0x48c774, emissive: 0x104a24 }));
+        mesh.position.set(s.x, y + 0.45, s.z);
+      } else {
+        mesh = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), new THREE.MeshStandardMaterial({ map: Textures.wood }));
+        mesh.position.set(s.x, y + 0.55, s.z);
+      }
+      mesh.castShadow = true;
+      this.scene.add(mesh);
+      this.interactables.push({ type: s.type, pos: new THREE.Vector3(s.x, y, s.z), mesh, used: false });
+    });
+  }
+
+  /* ==========================================================================
+     主角 3D 骨骼层级模型与武器挂载
+     ========================================================================== */
+  buildPlayerMesh() {
+    const g = new THREE.Group();
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x323742, metalness: 0.65, roughness: 0.35 });
+    const capeMat = new THREE.MeshStandardMaterial({ color: 0x7a1616, roughness: 0.85, side: THREE.DoubleSide });
+
+    this.pTorso = new THREE.Mesh(new THREE.BoxGeometry(0.78, 1.0, 0.48), armorMat);
+    this.pTorso.position.y = 1.25; this.pTorso.castShadow = true;
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.46, 0.44), armorMat);
+    head.position.y = 0.78;
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.46), new THREE.MeshBasicMaterial({ color: 0xf5d76e }));
+    visor.position.set(0, 0.04, 0.02);
+    head.add(visor);
+    this.pTorso.add(head);
+
+    this.pCape = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 1.15), capeMat);
+    this.pCape.position.set(0, -0.05, -0.28); this.pCape.rotation.x = 0.15;
+    this.pTorso.add(this.pCape);
+
+    // 四肢
+    const limbGeo = new THREE.BoxGeometry(0.24, 0.75, 0.24);
+    this.pLegL = new THREE.Mesh(limbGeo, armorMat); this.pLegL.position.set(-0.22, 0.4, 0);
+    this.pLegR = new THREE.Mesh(limbGeo, armorMat); this.pLegR.position.set(0.22, 0.4, 0);
+    this.pArmL = new THREE.Group(); this.pArmL.position.set(-0.52, 1.55, 0);
+    this.pArmL.add(new THREE.Mesh(limbGeo, armorMat));
+    // 左手盾牌
+    this.pShield = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.82, 0.62), new THREE.MeshStandardMaterial({ color: 0x4a3f35, metalness: 0.6 }));
+    this.pShield.position.set(-0.15, -0.15, 0.22);
+    this.pArmL.add(this.pShield);
+
+    this.pArmR = new THREE.Group(); this.pArmR.position.set(0.52, 1.55, 0);
+    this.pArmR.add(new THREE.Mesh(limbGeo, armorMat));
+    this.weaponMount = new THREE.Group();
+    this.weaponMount.position.set(0, -0.35, 0.35);
+    this.pArmR.add(this.weaponMount);
+
+    // 圣光庇护护盾球
+    this.pAura = new THREE.Mesh(
+      new THREE.SphereGeometry(1.35, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xf5d76e, transparent: true, opacity: 0.22, wireframe: true })
+    );
+    this.pAura.position.y = 1.1; this.pAura.visible = false;
+
+    g.add(this.pTorso, this.pLegL, this.pLegR, this.pArmL, this.pArmR, this.pAura);
+    this.playerMesh = g;
+    this.scene.add(g);
+    this.updateWeaponVisual();
+  }
+
+  updateWeaponVisual() {
+    while (this.weaponMount.children.length) this.weaponMount.remove(this.weaponMount.children[0]);
+    const enh = this.player.equipment.weapon ? this.player.equipment.weapon.level : 0;
+    const glow = enh > 0 ? new THREE.Color(0xff9900) : new THREE.Color(0x000000);
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xd0d8e0, metalness: 0.85, roughness: 0.2, emissive: glow, emissiveIntensity: Math.min(0.8, enh * 0.1) });
+
+    if (this.player.weaponIdx === 0) { // 大剑
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.0, 0.22), bladeMat);
+      blade.position.set(0, 0.7, 0.4); blade.rotation.x = Math.PI / 3;
+      this.weaponMount.add(blade);
+    } else if (this.player.weaponIdx === 1) { // 双刃
+      const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.2, 0.14), bladeMat);
+      b1.position.set(0, 0.4, 0.35); b1.rotation.x = Math.PI / 2.6;
+      this.weaponMount.add(b1);
+    } else { // 奥术法杖
+      const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.1, 6), new THREE.MeshStandardMaterial({ color: 0x4a2e1a }));
+      staff.position.set(0, 0.6, 0.2); staff.rotation.x = Math.PI / 4;
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), new THREE.MeshBasicMaterial({ color: 0x3aa0e8 }));
+      orb.position.set(0, 1.1, 0); staff.add(orb);
+      this.weaponMount.add(staff);
+    }
+  }
+
+  /* ==========================================================================
+     敌人 AI 与终极 Boss「焚烬巨像·玛尔戈斯」
+     ========================================================================== */
+  spawnAllEnemies() {
+    this.enemies.forEach(e => this.scene.remove(e.mesh));
+    this.enemies = [];
+
+    const defs = [
+      // 幽语古林
+      { type: 'wolf', name: '暗影狼', x: -38, z: -18, hp: 75, atk: 12, xp: 38, gold: 25 },
+      { type: 'wolf', name: '暗影狼', x: -52, z: -42, hp: 80, atk: 13, xp: 40, gold: 28 },
+      { type: 'infantry', name: '腐化步兵', x: -64, z: -22, hp: 110, atk: 16, xp: 52, gold: 38 },
+      { type: 'infantry', name: '腐化步兵', x: -46, z: -55, hp: 115, atk: 16, xp: 55, gold: 40 },
+      // 古代圣殿废墟
+      { type: 'knight', name: '重甲骷髅骑士', x: 46, z: -24, hp: 180, atk: 24, xp: 85, gold: 65 },
+      { type: 'knight', name: '重甲骷髅骑士', x: 68, z: -48, hp: 195, atk: 26, xp: 90, gold: 70 },
+      { type: 'mage', name: '秘法法师', x: 54, z: -52, hp: 120, atk: 22, xp: 75, gold: 58 }
+    ];
+    defs.forEach(d => this.createEnemy(d));
+
+    // 终极 Boss
+    if (!this.bossDefeated) this.createBoss();
+  }
+
+  createEnemy(d) {
+    const y = getTerrainHeight(d.x, d.z);
+    const g = new THREE.Group();
+    const color = d.type === 'wolf' ? 0x22222b : d.type === 'mage' ? 0x4b216b : d.type === 'knight' ? 0x555b66 : 0x3b4d36;
+    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.7 });
+    const body = new THREE.Mesh(
+      d.type === 'wolf' ? new THREE.BoxGeometry(0.7, 0.65, 1.4) : new THREE.BoxGeometry(0.85, 1.5, 0.6),
+      mat
+    );
+    body.position.y = d.type === 'wolf' ? 0.55 : 0.95; body.castShadow = true;
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.1), new THREE.MeshBasicMaterial({ color: 0xff2a2a }));
+    eye.position.set(0, d.type === 'wolf' ? 0.7 : 1.5, d.type === 'wolf' ? 0.7 : 0.32);
+    g.add(body, eye);
+    g.position.set(d.x, y, d.z);
+    this.scene.add(g);
+
+    this.enemies.push({
+      ...d, maxHp: d.hp, poise: 50, maxPoise: 50,
+      pos: new THREE.Vector3(d.x, y, d.z),
+      home: new THREE.Vector3(d.x, y, d.z),
+      mesh: g, bodyMat: mat, baseColor: color,
+      state: 'PATROL', timer: 0, attackCD: 0, staggerTimer: 0, burnTimer: 0, freezeTimer: 0,
+      isBoss: false
+    });
+  }
+
+  createBoss() {
+    if (this.boss) this.scene.remove(this.boss.mesh);
+    const x = 0, z = -125, y = getTerrainHeight(x, z);
+    const g = new THREE.Group();
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x261d1c, roughness: 0.85, emissive: 0x4a1204, emissiveIntensity: 0.4 });
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(3.2, 4.2, 2.2), rockMat);
+    torso.position.y = 3.6; torso.castShadow = true;
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(1.1), new THREE.MeshBasicMaterial({ color: 0xff5500 }));
+    core.position.set(0, 3.8, 1.0);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), rockMat);
+    head.position.y = 6.4;
+    const sword = new THREE.Mesh(new THREE.BoxGeometry(0.45, 5.5, 0.9), new THREE.MeshStandardMaterial({ color: 0xff4500, emissive: 0xff3300, emissiveIntensity: 0.8 }));
+    sword.position.set(2.4, 3.5, 1.5); sword.rotation.x = Math.PI / 4;
+    g.add(torso, core, head, sword);
+    g.position.set(x, y, z);
+    this.scene.add(g);
+
+    this.boss = {
+      type: 'boss', name: '焚烬巨像 · 玛尔戈斯',
+      hp: 1200, maxHp: 1200, poise: 140, maxPoise: 140, atk: 34, xp: 600, gold: 800,
+      pos: new THREE.Vector3(x, y, z), home: new THREE.Vector3(x, y, z),
+      mesh: g, bodyMat: rockMat, core, sword, baseColor: 0x261d1c,
+      state: 'IDLE', timer: 0, attackCD: 1.5, staggerTimer: 0, burnTimer: 0, freezeTimer: 0,
+      phase: 1, isBoss: true, warningMesh: null
+    };
+    this.enemies.push(this.boss);
+  }
+
+  /* ==========================================================================
+     事件绑定与操控（兼容 Pointer Lock 与 右键拖拽）
+     ========================================================================== */
+  bindEvents() {
+    window.addEventListener('resize', () => {
+      this.camera.aspect = window.innerWidth / window.innerHeight;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      this.keys[k] = true;
+      if (!this.started) return;
+
+      if (k === 'escape') {
+        if (this.photoMode) { this.togglePhotoMode(); return; }
+        if (this.hasOpenModal()) this.closeModals();
+        else this.openModal('modal-settings');
+        return;
+      }
+      if (k === 'p' && !this.hasOpenModal()) { this.togglePhotoMode(); return; }
+      if (this.paused || this.photoMode || !this.player.alive) return;
+
+      if (k === 'i') this.openModal('modal-inventory');
+      else if (k === 'k') this.openModal('modal-talents');
+      else if (k === 'm') this.openModal('modal-map');
+      else if (k === 'j') this.openModal('modal-quests');
+      else if (k === 'e') this.tryInteract();
+      else if (k === ' ') { e.preventDefault(); this.tryDodge(); }
+      else if (k === 'f') this.startBlock();
+      else if (k === 'tab') { e.preventDefault(); this.toggleLockOn(); }
+      else if (k === 'z') this.switchWeapon(0);
+      else if (k === 'x') this.switchWeapon(1);
+      else if (k === 'c') this.switchWeapon(2);
+      else if (k === '1') this.castSkill(0);
+      else if (k === '2') this.castSkill(1);
+      else if (k === '3') this.castSkill(2);
+      else if (k === '4') this.castSkill(3);
+      else if (k === 'q') this.usePotion('hp');
+      else if (k === 'r') this.usePotion('mp');
+    });
+
+    window.addEventListener('keyup', e => {
+      const k = e.key.toLowerCase();
+      this.keys[k] = false;
+      if (k === 'f') this.player.blocking = false;
+    });
+
+    const dom = this.renderer.domElement;
+    dom.addEventListener('mousedown', e => {
+      if (!this.started || this.paused) return;
+      audio.init();
+      if (e.button === 0 && !this.photoMode) {
+        if (!this.isPointerLocked && document.pointerLockElement !== dom) {
+          try { dom.requestPointerLock(); } catch (_) {}
+        }
+        this.tryAttack(this.keys['shift']);
+      } else if (e.button === 2) {
+        this.isRightDragging = true;
+        this.lastMouseX = e.clientX; this.lastMouseY = e.clientY;
+        if (!this.photoMode) this.startBlock();
+      } else if (e.button === 1) {
+        e.preventDefault(); this.toggleLockOn();
+      }
+    });
+
+    window.addEventListener('mouseup', e => {
+      if (e.button === 2) { this.isRightDragging = false; this.player.blocking = false; }
+    });
+
+    window.addEventListener('mousemove', e => {
+      if (!this.started || this.paused) return;
+      if (document.pointerLockElement === dom) {
+        this.camYaw -= e.movementX * 0.0028;
+        this.camPitch = Math.max(-0.15, Math.min(1.15, this.camPitch + e.movementY * 0.0028));
+      } else if (this.isRightDragging) {
+        const dx = e.clientX - this.lastMouseX, dy = e.clientY - this.lastMouseY;
+        this.lastMouseX = e.clientX; this.lastMouseY = e.clientY;
+        this.camYaw -= dx * 0.005;
+        this.camPitch = Math.max(-0.15, Math.min(1.15, this.camPitch + dy * 0.005));
+      }
+    });
+
+    dom.addEventListener('wheel', e => {
+      if (!this.started || this.paused) return;
+      this.camDist = Math.max(3.5, Math.min(16, this.camDist + e.deltaY * 0.006));
+    }, { passive: true });
+
+    dom.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('pointerlockchange', () => {
+      this.isPointerLocked = document.pointerLockElement === dom;
+    });
+
+    // 主菜单按钮
+    document.getElementById('btn-new-game').onclick = () => { audio.init(); audio.playSFX('ui'); this.startNewGame(); };
+    document.getElementById('btn-continue').onclick = () => { audio.init(); audio.playSFX('ui'); this.loadGame(); };
+    document.getElementById('btn-menu-settings').onclick = () => { audio.init(); audio.playSFX('ui'); this.openModal('modal-settings'); };
+  }
+
+  /* ==========================================================================
+     战斗核心：连击、重击、闪避、弹反、技能与伤害判定
+     ========================================================================== */
+  switchWeapon(idx) {
+    this.player.weaponIdx = idx;
+    this.updateWeaponVisual();
+    audio.playSFX('ui');
+    for (let i = 0; i < 3; i++) document.getElementById(`wslot-${i}`).classList.toggle('active', i === idx);
+  }
+
+  startBlock() {
+    this.player.blocking = true;
+    this.player.parryWindow = 0.28; // 精准弹反窗口
+  }
+
+  tryDodge() {
+    const p = this.player;
+    const cost = this.mods.stamRegenMult > 1 ? 18 : 24;
+    if (p.dodgeTimer > 0 || p.stamina < cost) return;
+    p.stamina -= cost;
+    p.dodgeTimer = 0.36;
+    p.iFrameTimer = 0.32;
+    audio.playSFX('dodge');
+    this.spawnBurst(p.pos, 0x3aa0e8, 10);
+  }
+
+  tryAttack(isHeavy) {
+    const p = this.player;
+    if (p.attackTimer > 0 || p.dodgeTimer > 0) return;
+    const cost = isHeavy ? 22 : 10;
+    if (p.stamina < cost) return;
+    p.stamina -= cost;
+
+    const wIdx = p.weaponIdx;
+    const cd = wIdx === 1 ? 0.28 : wIdx === 0 ? 0.52 : 0.42;
+    p.attackTimer = isHeavy ? cd * 1.3 : cd;
+    p.comboStep = (p.comboStep % 3) + 1;
+    p.comboReset = 1.2;
+    audio.playSFX(wIdx === 2 ? 'magic' : 'swing');
+
+    // 奥术法杖：远程魔法弹幕
+    if (wIdx === 2) {
+      const dir = new THREE.Vector3(Math.sin(p.rotY), 0, Math.cos(p.rotY));
+      if (this.lockedEnemy && this.lockedEnemy.hp > 0) {
+        dir.copy(this.lockedEnemy.pos).sub(p.pos).setY(0).normalize();
+      }
+      this.spawnProjectile(p.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), dir, 28, p.atk * (isHeavy ? 1.5 : 1.0), 0x3aa0e8, true);
+      return;
+    }
+
+    // 近战范围判定 + 刀光粒子
+    const reach = wIdx === 0 ? 4.2 : 3.0;
+    const mult = (isHeavy ? 1.65 + this.mods.heavyBonus : (wIdx === 0 ? 1.15 : 0.85)) * (1 + (p.comboStep - 1) * 0.12);
+    const forward = new THREE.Vector3(Math.sin(p.rotY), 0, Math.cos(p.rotY));
+    this.spawnBurst(p.pos.clone().add(forward.clone().multiplyScalar(1.8)).add(new THREE.Vector3(0, 1.2, 0)), isHeavy ? 0xff9900 : 0xffffff, 8);
+
+    // 命中敌人
+    let hitAny = false;
+    this.enemies.forEach(e => {
+      if (e.hp <= 0) return;
+      const toE = e.pos.clone().sub(p.pos);
+      const dist = toE.length();
+      if (dist <= reach + (e.isBoss ? 2.2 : 0.6)) {
+        toE.normalize();
+        if (forward.dot(toE) > 0.1 || dist < 2.2) {
+          hitAny = true;
+          this.damageEnemy(e, p.atk * mult, isHeavy ? 28 : 12);
+        }
+      }
+    });
+
+    // 击碎木箱
+    this.interactables.forEach(it => {
+      if (!it.used && it.type === 'crate' && it.pos.distanceTo(p.pos) < reach) {
+        it.used = true; this.scene.remove(it.mesh);
+        const g = 18 + Math.floor(Math.random() * 20);
+        p.gold += g;
+        this.spawnBurst(it.pos, 0xc98a4b, 12);
+        this.showToast(`击碎木箱，获得 ${g} 金币`);
+        audio.playSFX('hit');
+      }
+    });
+
+    if (hitAny) {
+      this.hitStopTimer = isHeavy ? 0.065 : 0.035;
+      this.addShake(isHeavy ? 0.35 : 0.14, 0.15);
+    }
+  }
+
+  castSkill(idx) {
+    const p = this.player;
+    const costs = [24, 35, 20, 30];
+    const cds = [6, 10, 7, 14];
+    if (p.skillCD[idx] > 0 || p.mp < costs[idx]) return;
+    p.mp -= costs[idx];
+    p.skillCD[idx] = cds[idx] * (1 - this.mods.cdr);
+
+    const dmgScale = (1 + p.stats.int * 0.04) * this.mods.skillDmgMult;
+    if (idx === 0) { // [1] 烈焰旋风斩
+      audio.playSFX('explode');
+      this.addShake(0.3, 0.25);
+      this.spawnBurst(p.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0xff5500, 28);
+      this.enemies.forEach(e => {
+        if (e.hp > 0 && e.pos.distanceTo(p.pos) < 7.5) {
+          this.damageEnemy(e, p.atk * 1.9 * dmgScale, 25);
+          e.burnTimer = 4.0;
+        }
+      });
+    } else if (idx === 1) { // [2] 陨星坠落
+      audio.playSFX('explode');
+      const targetPos = this.lockedEnemy && this.lockedEnemy.hp > 0
+        ? this.lockedEnemy.pos.clone()
+        : p.pos.clone().add(new THREE.Vector3(Math.sin(p.rotY) * 8, 0, Math.cos(p.rotY) * 8));
+      this.addShake(0.55, 0.4);
+      this.spawnBurst(targetPos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xff3300, 40);
+      this.enemies.forEach(e => {
+        if (e.hp > 0 && e.pos.distanceTo(targetPos) < 8.5) {
+          this.damageEnemy(e, p.atk * 2.8 * dmgScale, 45);
+        }
+      });
+    } else if (idx === 2) { // [3] 霜寒瞬步
+      audio.playSFX('magic');
+      const dir = new THREE.Vector3(Math.sin(p.rotY), 0, Math.cos(p.rotY));
+      p.pos.addScaledVector(dir, 7.5);
+      p.pos.y = getTerrainHeight(p.pos.x, p.pos.z);
+      this.spawnBurst(p.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0x66e0ff, 24);
+      this.enemies.forEach(e => {
+        if (e.hp > 0 && e.pos.distanceTo(p.pos) < 6.5) {
+          e.freezeTimer = 3.5;
+          this.damageEnemy(e, p.atk * 1.2 * dmgScale, 15);
+        }
+      });
+    } else if (idx === 3) { // [4] 圣光庇护
+      audio.playSFX('levelup');
+      p.shieldTimer = this.mods.shieldMastery ? 14 : 7;
+      const heal = Math.round(p.maxHp * 0.35);
+      p.hp = Math.min(p.maxHp, p.hp + heal);
+      this.spawnFloatingText(p.pos, `+${heal}`, '#48c774');
+      this.spawnBurst(p.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0xf5d76e, 20);
+    }
+  }
+
+  damageEnemy(e, rawDmg, poiseDmg) {
+    const isCrit = Math.random() < this.player.critChance;
+    let dmg = Math.round(rawDmg * (isCrit ? this.mods.critMult : 1) * (e.staggerTimer > 0 ? 1.4 : 1));
+    e.hp = Math.max(0, e.hp - dmg);
+    e.poise = Math.max(0, e.poise - poiseDmg);
+    if (e.poise <= 0 && e.staggerTimer <= 0) {
+      e.staggerTimer = 2.4;
+      e.poise = e.maxPoise;
+      this.spawnFloatingText(e.pos, '架势崩溃!', '#f5d76e');
+    }
+
+    // 吸血天赋
+    if (this.mods.lifesteal > 0) {
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + Math.round(this.player.maxHp * this.mods.lifesteal));
+    }
+
+    audio.playSFX(isCrit ? 'crit' : 'hit');
+    this.spawnFloatingText(e.pos, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? '#ffae00' : '#ffffff', isCrit);
+    this.spawnBurst(e.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), isCrit ? 0xffae00 : 0xcc1111, 10);
+
+    if (e.hp <= 0) this.onEnemyKilled(e);
+  }
+
+  onEnemyKilled(e) {
+    this.scene.remove(e.mesh);
+    if (this.lockedEnemy === e) this.lockedEnemy = null;
+    this.player.gold += e.gold;
+    this.gainXP(e.xp);
+    this.spawnBurst(e.pos, 0xff5500, 22);
+
+    // 推进任务
+    this.quests.forEach(q => {
+      if (q.state !== 'active') return;
+      if (q.id === 'q_main1' && (e.type === 'wolf' || e.type === 'infantry')) q.progress = Math.min(q.target, q.progress + 1);
+      if (q.id === 'q_main2' && (e.type === 'knight' || e.type === 'mage')) q.progress = Math.min(q.target, q.progress + 1);
+      if (q.id === 'q_main3' && e.isBoss) q.progress = 1;
+    });
+
+    // Boss 击杀史诗奖励
+    if (e.isBoss) {
+      this.bossDefeated = true;
+      audio.setBGM('ambient');
+      audio.playSFX('levelup');
+      document.getElementById('boss-hud').style.display = 'none';
+      const legItem = { id: 'leg_' + Date.now(), name: '玛尔戈斯的焚烬巨剑', slot: 'weapon', rarity: 'legendary', atk: 48, crit: 18, level: 0 };
+      this.player.inventory.push(legItem);
+      this.unlockAchievement('灰烬终结者', '击败终极 Boss「焚烬巨像·玛尔戈斯」');
+      this.showBanner('巨像已陨落', '获得传说武器：玛尔戈斯的焚烬巨剑');
+      this.saveGame(false);
+    } else if (Math.random() < 0.35) {
+      // 随机战利品掉落
+      const rar = Math.random() < 0.25 ? 'epic' : 'rare';
+      const loot = {
+        id: 'loot_' + Date.now(),
+        name: rar === 'epic' ? '暗影君王护符' : '古林精炼战甲',
+        slot: rar === 'epic' ? 'talisman' : 'armor',
+        rarity: rar, atk: rar === 'epic' ? 14 : 0, def: rar === 'epic' ? 5 : 14, hp: 40, crit: 6, level: 0
+      };
+      this.player.inventory.push(loot);
+      this.showToast(`获得战利品：[${RARITY_LABEL[rar]}] ${loot.name}`);
+    }
+  }
+
+  damagePlayer(rawDmg, attacker) {
+    const p = this.player;
+    if (!p.alive) return;
+
+    // 极限闪避触发子弹时间
+    if (p.iFrameTimer > 0) {
+      this.timeScale = 0.28;
+      setTimeout(() => { this.timeScale = 1.0; }, 420);
+      this.spawnFloatingText(p.pos, '极限闪避!', '#3aa0e8', true);
+      audio.playSFX('dodge');
+      return;
+    }
+
+    // 精准弹反
+    if (p.blocking && p.parryWindow > 0) {
+      audio.playSFX('parry');
+      this.spawnBurst(p.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), 0xf5d76e, 22);
+      this.spawnFloatingText(p.pos, '完美弹反!', '#f5d76e', true);
+      this.hitStopTimer = 0.08;
+      if (attacker) attacker.staggerTimer = 2.6;
+      if (this.mods.parryHeal) {
+        p.mp = Math.min(p.maxMp, p.mp + 25);
+        p.hp = Math.min(p.maxHp, p.hp + 20);
+      }
+      this.unlockAchievement('剑意宗师', '完成一次精准弹反');
+      return;
+    }
+
+    let dmg = Math.max(4, Math.round(rawDmg - p.def * 0.45));
+    if (p.blocking) { dmg = Math.round(dmg * 0.3); audio.playSFX('parry'); this.spawnFloatingText(p.pos, '格挡', '#cccccc'); }
+    if (p.shieldTimer > 0) dmg = Math.round(dmg * 0.55);
+
+    p.hp = Math.max(0, p.hp - dmg);
+    this.addShake(0.28, 0.18);
+    this.spawnFloatingText(p.pos, `-${dmg}`, '#e63946');
+    audio.playSFX('hit');
+
+    if (p.hp <= 0) {
+      p.alive = false;
+      if (document.pointerLockElement) document.exitPointerLock();
+      document.getElementById('death-screen').style.display = 'flex';
+    }
+  }
+
+  gainXP(amount) {
+    const p = this.player;
+    p.xp += amount;
+    while (p.xp >= p.xpNext) {
+      p.xp -= p.xpNext;
+      p.level++;
+      p.xpNext = Math.round(p.xpNext * 1.35);
+      p.statPoints += 3;
+      p.talentPoints += 1;
+      this.recalcStats(true);
+      audio.playSFX('levelup');
+      this.showBanner(`等级提升 Lv.${p.level}`, '获得 3 点属性点与 1 点天赋点');
+    }
+  }
+
+  usePotion(type) {
+    const p = this.player;
+    if (p.potions[type] <= 0) return;
+    p.potions[type]--;
+    audio.playSFX('magic');
+    if (type === 'hp') {
+      const v = Math.round(p.maxHp * 0.5);
+      p.hp = Math.min(p.maxHp, p.hp + v);
+      this.spawnFloatingText(p.pos, `+${v} HP`, '#48c774');
+    } else {
+      const v = Math.round(p.maxMp * 0.6);
+      p.mp = Math.min(p.maxMp, p.mp + v);
+      this.spawnFloatingText(p.pos, `+${v} MP`, '#3aa0e8');
+    }
+  }
+
+  /* ==========================================================================
+     交互系统：NPC 对话、铁匠锻造、行商、篝火、宝箱采集
+     ========================================================================== */
+  getNearestInteractable() {
+    const p = this.player.pos;
+    for (const b of this.bonfires) if (b.pos.distanceTo(p) < 4.0) return { kind: 'bonfire', obj: b, label: `[E] 休整 / 传送 (${b.name})` };
+    for (const n of this.npcs) if (n.pos.distanceTo(p) < 4.0) return { kind: 'npc', obj: n, label: `[E] 与 ${n.name} 对话` };
+    for (const it of this.interactables) {
+      if (!it.used && it.type !== 'crate' && it.pos.distanceTo(p) < 3.5) {
+        const names = { chest: '开启宝箱', ore: '采集星铁矿石', herb: '采集幽光草药' };
+        return { kind: 'item', obj: it, label: `[E] ${names[it.type]}` };
+      }
+    }
+    return null;
+  }
+
+  tryInteract() {
+    const target = this.getNearestInteractable();
+    if (!target) return;
+    audio.playSFX('ui');
+
+    if (target.kind === 'item') {
+      const it = target.obj;
+      it.used = true;
+      this.scene.remove(it.mesh);
+      if (it.type === 'chest') {
+        audio.playSFX('chest');
+        const g = 80 + Math.floor(Math.random() * 60);
+        this.player.gold += g;
+        this.player.potions.hp += 1;
+        this.showToast(`开启宝箱！获得 ${g} 金币与 1 瓶生命药水`);
+      } else if (it.type === 'ore') {
+        this.player.ore++;
+        const sq = this.quests.find(q => q.id === 'q_side1');
+        if (sq && sq.state === 'active') sq.progress = Math.min(sq.target, sq.progress + 1);
+        this.showToast('采集到 星铁矿石 x1');
+      } else if (it.type === 'herb') {
+        this.player.herb++;
+        this.player.potions.hp++;
+        this.showToast('采集到 幽光草药，调配为 生命药水 x1');
+      }
+      return;
+    }
+
+    if (target.kind === 'bonfire') {
+      const b = target.obj;
+      if (!this.unlockedBonfires.includes(b.id)) {
+        this.unlockedBonfires.push(b.id);
+        this.showBanner('篝火已点燃', `已解锁快速传送点：${b.name}`);
+      }
+      this.openDialogue(b.name, '温暖的余烬驱散了黑暗。你可以在此休整恢复全部状态、推进时间或快速传送。', [
+        { label: '休整 (回满血蓝精、补充药水并刷新怪物)', fn: () => {
+          this.recalcStats(true);
+          this.player.potions.hp = Math.max(5, this.player.potions.hp);
+          this.player.potions.mp = Math.max(3, this.player.potions.mp);
+          this.spawnAllEnemies();
+          this.saveGame(false);
+          this.showToast('已在篝火休整并自动存档');
+          this.closeModals();
+        }},
+        { label: '推进时间至黎明 (06:00)', fn: () => { this.worldTime = 6.0; this.showToast('时间已推进至黎明'); this.closeModals(); } },
+        { label: '打开世界地图快速传送', fn: () => { this.closeModals(); this.openModal('modal-map'); } }
+      ]);
+      return;
+    }
+
+    if (target.kind === 'npc') this.openNPCDialogue(target.obj);
+  }
+
+  openNPCDialogue(npc) {
+    if (npc.id === 'elder') {
+      const q1 = this.quests[0], q2 = this.quests[1], q3 = this.quests[2];
+      const opts = [];
+      let text = '旅者，苍穹已裂，灰烬覆盖大地。唯有击败北方的焚烬巨像，方能重燃世界之火。';
+
+      if (q1.state === 'available') {
+        opts.push({ label: '接受主线：清理幽语古林', fn: () => { q1.state = 'active'; this.showToast('已接取：清理幽语古林'); this.closeModals(); } });
+      } else if (q1.state === 'active' && q1.progress >= q1.target) {
+        text = '干得好！幽语古林的威胁已大幅削弱。接下来请前往东侧的古代圣殿废墟。';
+        opts.push({ label: '交付任务并领取奖励 (150金币 / 120经验)', fn: () => {
+          q1.state = 'done'; q2.state = 'active';
+          this.player.gold += q1.rewardGold; this.gainXP(q1.rewardXp);
+          this.showToast('任务完成！解锁：圣殿遗迹试炼'); this.closeModals();
+        }});
+      } else if (q2.state === 'active' && q2.progress >= q2.target) {
+        text = '你已证明了自己的实力。现在，前往最北方的灰烬火山祭坛，讨伐焚烬巨像·玛尔戈斯！';
+        opts.push({ label: '交付任务并开启终极讨伐', fn: () => {
+          q2.state = 'done'; q3.state = 'active';
+          this.player.gold += q2.rewardGold; this.gainXP(q2.rewardXp);
+          this.showToast('开启终极任务：讨伐焚烬巨像'); this.closeModals();
+        }});
+      }
+      opts.push({ label: '询问关于灰烬编年史的传说', fn: () => {
+        this.openDialogue(npc.name, '百年前苍穹陨落，泰坦巨像玛尔戈斯被灰烬腐化，盘踞于北方火山祭坛。唯有集结锻造之力与天赋觉醒者能将其终结。', [{ label: '我明白了', fn: () => this.closeModals() }]);
+      }});
+      this.openDialogue(npc.name, text, opts);
+    } else if (npc.id === 'blacksmith') {
+      const w = this.player.equipment.weapon;
+      const costGold = 60 + w.level * 45;
+      const costOre = 1;
+      this.openDialogue(npc.name, `「叮当——」想让你的武器更具锋芒吗？当前武器：${w.name} (+${w.level})。强化需消耗 ${costGold} 金币与 ${costOre} 块星铁矿石。`, [
+        { label: `强化武器至 +${w.level + 1} (攻击 +5 & 熔火附魔光效)`, fn: () => {
+          if (w.level >= 10) { this.showToast('已达最高强化等级 +10'); return; }
+          if (this.player.gold < costGold || this.player.ore < costOre) { this.showToast('金币或星铁矿石不足'); return; }
+          this.player.gold -= costGold; this.player.ore -= costOre;
+          w.level++; this.recalcStats(); this.updateWeaponVisual();
+          audio.playSFX('parry');
+          this.showToast(`锻造成功！${w.name} 强化至 +${w.level}`);
+          this.openNPCDialogue(npc);
+        }},
+        { label: '离开铁匠铺', fn: () => this.closeModals() }
+      ]);
+    } else if (npc.id === 'merchant') {
+      const opts = [
+        { label: '购买 生命药水 x1 (40 金币)', fn: () => {
+          if (this.player.gold < 40) return this.showToast('金币不足');
+          this.player.gold -= 40; this.player.potions.hp++; this.showToast('购买了生命药水');
+        }},
+        { label: '购买 法力药水 x1 (40 金币)', fn: () => {
+          if (this.player.gold < 40) return this.showToast('金币不足');
+          this.player.gold -= 40; this.player.potions.mp++; this.showToast('购买了法力药水');
+        }}
+      ];
+      SHOP_ITEMS.forEach(item => {
+        opts.push({ label: `购买 [${RARITY_LABEL[item.rarity]}] ${item.name} (${item.price} 金币)`, fn: () => {
+          if (this.player.gold < item.price) return this.showToast('金币不足');
+          this.player.gold -= item.price;
+          this.player.inventory.push({ ...item, id: 'buy_' + Date.now() });
+          this.showToast(`已购买 ${item.name}，已放入背包`);
+        }});
+      });
+      this.openDialogue(npc.name, `欢迎光临，旅者！你当前拥有 ${this.player.gold} 金币。需要补给还是精良装备？`, opts);
+    }
+  }
+
+  openDialogue(title, text, options) {
+    document.getElementById('dlg-title').textContent = title;
+    document.getElementById('dlg-text').textContent = text;
+    const box = document.getElementById('dlg-options');
+    box.innerHTML = '';
+    options.forEach(o => {
+      const b = document.createElement('button');
+      b.className = 'btn'; b.textContent = o.label;
+      b.onclick = o.fn;
+      box.appendChild(b);
+    });
+    this.openModal('modal-dialogue');
+  }
+
+  /* ==========================================================================
+     UI 模态窗口管理（背包、天赋、大地图、任务）
+     ========================================================================== */
+  hasOpenModal() { return !!document.querySelector('.modal-overlay.open'); }
+  openModal(id) {
+    this.closeModals();
+    if (document.pointerLockElement) document.exitPointerLock();
+    this.paused = true;
+    document.getElementById(id).classList.add('open');
+    if (id === 'modal-inventory') this.renderInventory();
+    if (id === 'modal-talents') this.renderTalents();
+    if (id === 'modal-map') this.renderWorldMap();
+    if (id === 'modal-quests') this.renderQuests();
+  }
+  closeModals() {
+    document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('open'));
+    this.paused = false;
+  }
+
+  addStat(key) {
+    if (this.player.statPoints <= 0) return;
+    this.player.statPoints--;
+    this.player.stats[key]++;
+    this.recalcStats();
+    audio.playSFX('ui');
+    this.renderInventory();
+  }
+
+  renderInventory() {
+    const p = this.player;
+    document.getElementById('stat-points').textContent = p.statPoints;
+    document.getElementById('st-str').textContent = p.stats.str;
+    document.getElementById('st-vit').textContent = p.stats.vit;
+    document.getElementById('st-agi').textContent = p.stats.agi;
+    document.getElementById('st-int').textContent = p.stats.int;
+    document.getElementById('inv-gold').textContent = p.gold;
+    document.getElementById('inv-ore').textContent = p.ore;
+    document.getElementById('inv-herb').textContent = p.herb;
+    document.getElementById('derived-stats').innerHTML =
+      `物理攻击: <b>${p.atk}</b> · 防御: <b>${p.def}</b> · 暴击率: <b>${Math.round(p.critChance*100)}%</b><br>经验值: ${p.xp} / ${p.xpNext}`;
+
+    ['weapon', 'armor', 'talisman'].forEach(slot => {
+      const it = p.equipment[slot];
+      const el = document.getElementById(`eq-${slot}`);
+      el.className = `equip-slot rarity-${it.rarity}`;
+      el.innerHTML = `<b>${it.name} ${it.level > 0 ? '+'+it.level : ''}</b><br><span style="color:var(--text-muted)">${it.atk?`攻+${it.atk+it.level*5} `:''}${it.def?`防+${it.def+it.level*3} `:''}${it.hp?`血+${it.hp} `:''}${it.crit?`暴+${it.crit}%`:''}</span>`;
+    });
+
+    const grid = document.getElementById('inv-grid');
+    grid.innerHTML = '';
+    p.inventory.forEach((it, idx) => {
+      const card = document.createElement('div');
+      card.className = `item-card rarity-${it.rarity}`;
+      card.innerHTML = `
+        <div><b>[${RARITY_LABEL[it.rarity]}] ${it.name}</b></div>
+        <div style="color:var(--text-muted)">${it.atk?`攻+${it.atk} `:''}${it.def?`防+${it.def} `:''}${it.hp?`血+${it.hp} `:''}${it.crit?`暴+${it.crit}%`:''}</div>
+        <div style="display:flex; gap:6px; margin-top:4px;">
+          <button class="btn" style="padding:3px 8px; font-size:11px;" onclick="game.equipItem(${idx})">穿戴</button>
+          <button class="btn btn-danger" style="padding:3px 8px; font-size:11px;" onclick="game.salvageItem(${idx})">分解</button>
+        </div>`;
+      grid.appendChild(card);
+    });
+  }
+
+  equipItem(idx) {
+    const it = this.player.inventory[idx];
+    const old = this.player.equipment[it.slot];
+    this.player.equipment[it.slot] = it;
+    this.player.inventory.splice(idx, 1, old);
+    this.recalcStats(); this.updateWeaponVisual();
+    audio.playSFX('ui'); this.renderInventory();
+  }
+
+  salvageItem(idx) {
+    const it = this.player.inventory.splice(idx, 1)[0];
+    const val = it.rarity === 'legendary' ? 200 : it.rarity === 'epic' ? 90 : it.rarity === 'rare' ? 45 : 20;
+    this.player.gold += val;
+    this.showToast(`分解 ${it.name}，获得 ${val} 金币`);
+    this.renderInventory();
+  }
+
+  renderTalents() {
+    document.getElementById('talent-pts').textContent = this.player.talentPoints;
+    const grid = document.getElementById('talent-grid');
+    grid.innerHTML = '';
+    ['狂战', '影舞', '秘法'].forEach(br => {
+      const col = document.createElement('div');
+      col.className = 'talent-col';
+      col.innerHTML = `<h3>${br}系</h3>`;
+      TALENTS.filter(t => t.branch === br).forEach(t => {
+        const unlocked = this.player.talents.includes(t.id);
+        const node = document.createElement('div');
+        node.className = `talent-node ${unlocked ? 'unlocked' : ''}`;
+        node.innerHTML = `<div style="color:${unlocked?'var(--gold-bright)':'#fff'}; font-weight:bold;">${t.name} ${unlocked?'✓':''}</div><div style="font-size:11px; color:var(--text-muted); margin-top:4px;">${t.desc}</div>`;
+        node.onclick = () => {
+          if (unlocked || this.player.talentPoints <= 0) return;
+          this.player.talentPoints--;
+          this.player.talents.push(t.id);
+          this.recalcStats();
+          audio.playSFX('levelup');
+          this.renderTalents();
+        };
+        col.appendChild(node);
+      });
+      grid.appendChild(col);
+    });
+  }
+
+  renderWorldMap() {
+    const canvas = document.getElementById('worldmap-canvas');
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    ctx.fillStyle = '#0e1118'; ctx.fillRect(0, 0, w, h);
+
+    // 绘制四大区域色块
+    const toMap = (x, z) => [w / 2 + x * 2.4, h * 0.65 + z * 2.2];
+    ctx.fillStyle = 'rgba(40,75,45,0.45)'; ctx.fillRect(40, 120, 320, 260); // 古林
+    ctx.fillStyle = 'rgba(85,80,70,0.45)'; ctx.fillRect(440, 120, 320, 260); // 圣殿
+    ctx.fillStyle = 'rgba(130,35,20,0.5)'; ctx.beginPath(); ctx.arc(w/2, 90, 95, 0, Math.PI*2); ctx.fill(); // 火山
+    ctx.fillStyle = 'rgba(212,175,55,0.22)'; ctx.beginPath(); ctx.arc(w/2, h*0.65, 55, 0, Math.PI*2); ctx.fill(); // 营地
+
+    ctx.fillStyle = '#d4af37'; ctx.font = '14px serif'; ctx.textAlign = 'center';
+    ctx.fillText('幽语古林', 190, 260); ctx.fillText('古代圣殿废墟', 600, 260);
+    ctx.fillText('灰烬火山祭坛 (Boss)', w/2, 60); ctx.fillText('圣灰营地', w/2, h*0.65 + 35);
+
+    // 篝火传送点
+    this.bonfires.forEach(b => {
+      const [mx, my] = toMap(b.pos.x, b.pos.z);
+      const unlocked = this.unlockedBonfires.includes(b.id);
+      ctx.fillStyle = unlocked ? '#3aa0e8' : '#555';
+      ctx.beginPath(); ctx.arc(mx, my, 8, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '11px sans-serif';
+      ctx.fillText(b.name + (unlocked?' (点击传送)':''), mx, my - 12);
+    });
+
+    // 玩家坐标
+    const [px, py] = toMap(this.player.pos.x, this.player.pos.z);
+    ctx.fillStyle = '#f5d76e'; ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI*2); ctx.fill();
+    document.getElementById('map-coords').textContent = `坐标: (${Math.round(this.player.pos.x)}, ${Math.round(this.player.pos.z)})`;
+
+    canvas.onclick = e => {
+      const rect = canvas.getBoundingClientRect();
+      const cx = (e.clientX - rect.left) * (w / rect.width);
+      const cy = (e.clientY - rect.top) * (h / rect.height);
+      for (const b of this.bonfires) {
+        if (!this.unlockedBonfires.includes(b.id)) continue;
+        const [mx, my] = toMap(b.pos.x, b.pos.z);
+        if (Math.hypot(cx - mx, cy - my) < 22) {
+          this.player.pos.copy(b.pos).add(new THREE.Vector3(0, 0, 3));
+          this.closeModals();
+          this.showBanner('快速传送', `已抵达 ${b.name}`);
+          audio.playSFX('magic');
+          break;
+        }
+      }
+    };
+  }
+
+  renderQuests() {
+    const qBox = document.getElementById('quest-list');
+    qBox.innerHTML = '';
+    this.quests.forEach(q => {
+      if (q.state === 'locked') return;
+      const st = q.state === 'done' ? '已完成 ✓' : `${q.progress} / ${q.target}`;
+      qBox.innerHTML += `<div class="equip-slot"><b>${q.title}</b> <span style="float:right;color:var(--gold)">${st}</span><p style="font-size:11px;color:var(--text-muted);margin-top:4px;">${q.desc}</p></div>`;
+    });
+    const aBox = document.getElementById('ach-list');
+    aBox.innerHTML = this.achievements.length ? this.achievements.map(a => `<div class="equip-slot rarity-legendary">🏆 <b>${a.title}</b><br><span style="color:var(--text-muted)">${a.desc}</span></div>`).join('') : '<p style="color:var(--text-muted);font-size:12px;">尚未解锁成就，继续探索世界吧。</p>';
+  }
+
+  /* ==========================================================================
+     存档、画质、天气、拍照模式与辅助提示
+     ========================================================================== */
+  checkSaveAvailable() {
+    if (localStorage.getItem('aetherfall_save_v1')) {
+      document.getElementById('btn-continue').style.display = 'block';
+    }
+  }
+
+  saveGame(notify = true) {
+    const data = {
+      player: { ...this.player, pos: { x: this.player.pos.x, y: this.player.pos.y, z: this.player.pos.z } },
+      quests: this.quests, achievements: this.achievements,
+      unlockedBonfires: this.unlockedBonfires, bossDefeated: this.bossDefeated, worldTime: this.worldTime
+    };
+    localStorage.setItem('aetherfall_save_v1', JSON.stringify(data));
+    if (notify) this.showToast('游戏进度已保存');
+  }
+
+  loadGame() {
+    const raw = localStorage.getItem('aetherfall_save_v1');
+    if (!raw) return this.startNewGame();
+    try {
+      const data = JSON.parse(raw);
+      Object.assign(this.player, data.player);
+      this.player.pos = new THREE.Vector3(data.player.pos.x, data.player.pos.y, data.player.pos.z);
+      this.quests = data.quests;
+      this.achievements = data.achievements || [];
+      this.unlockedBonfires = data.unlockedBonfires || ['camp'];
+      this.bossDefeated = !!data.bossDefeated;
+      this.worldTime = data.worldTime || 8.5;
+      this.recalcStats();
+      this.updateWeaponVisual();
+      this.spawnAllEnemies();
+      this.enterWorld();
+      this.showToast('已读取存档');
+    } catch (e) { this.startNewGame(); }
+  }
+
+  startNewGame() {
+    this.resetState();
+    this.updateWeaponVisual();
+    this.spawnAllEnemies();
+    this.enterWorld();
+    this.showBanner('苍穹陨落：灰烬编年史', '前往圣灰营地与编年史长老对话');
+  }
+
+  enterWorld() {
+    this.started = true;
+    document.getElementById('main-menu').style.display = 'none';
+    document.getElementById('hud').style.display = 'block';
+  }
+
+  returnToTitle() {
+    this.closeModals();
+    this.started = false;
+    document.getElementById('hud').style.display = 'none';
+    document.getElementById('main-menu').style.display = 'flex';
+    this.checkSaveAvailable();
+  }
+
+  respawnAtBonfire() {
+    document.getElementById('death-screen').style.display = 'none';
+    this.player.alive = true;
+    this.player.pos.set(0, 0, 6);
+    this.recalcStats(true);
+    this.spawnAllEnemies();
+    audio.setBGM('ambient');
+    this.showBanner('灰烬重燃', '你已在圣灰营地苏醒');
+  }
+
+  applyQuality(level) {
+    if (level === 'high') { this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); this.renderer.shadowMap.enabled = true; }
+    else if (level === 'medium') { this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.35)); this.renderer.shadowMap.enabled = true; }
+    else { this.renderer.setPixelRatio(1); this.renderer.shadowMap.enabled = false; }
+    this.showToast(`画质已切换为：${level === 'high' ? '高' : level === 'medium' ? '中' : '低'}`);
+  }
+
+  setWeather(mode) {
+    this.weatherMode = mode;
+    if (mode !== 'auto') this.currentWeather = mode;
+  }
+
+  togglePhotoMode() {
+    this.photoMode = !this.photoMode;
+    document.getElementById('hud').classList.toggle('photo-hidden', this.photoMode);
+    document.getElementById('photo-hint').style.display = this.photoMode ? 'block' : 'none';
+    if (this.photoMode && document.pointerLockElement) document.exitPointerLock();
+  }
+
+  toggleLockOn() {
+    if (this.lockedEnemy) { this.lockedEnemy = null; return; }
+    let best = null, minDist = 28;
+    this.enemies.forEach(e => {
+      if (e.hp <= 0) return;
+      const d = e.pos.distanceTo(this.player.pos);
+      if (d < minDist) { minDist = d; best = e; }
+    });
+    this.lockedEnemy = best;
+  }
+
+  unlockAchievement(title, desc) {
+    if (this.achievements.some(a => a.title === title)) return;
+    this.achievements.push({ title, desc });
+    this.showToast(`🏆 成就解锁：${title}`);
+  }
+
+  showBanner(title, sub) {
+    const el = document.getElementById('banner-notify');
+    document.getElementById('banner-title').textContent = title;
+    document.getElementById('banner-sub').textContent = sub;
+    el.classList.add('show');
+    clearTimeout(this.bannerTimer);
+    this.bannerTimer = setTimeout(() => el.classList.remove('show'), 3200);
+  }
+
+  showToast(msg) {
+    const box = document.getElementById('toast-container');
+    const t = document.createElement('div');
+    t.className = 'toast'; t.textContent = msg;
+    box.appendChild(t);
+    setTimeout(() => t.remove(), 2800);
+  }
+
+  spawnFloatingText(worldPos, text, color, big = false) {
+    const v = worldPos.clone().add(new THREE.Vector3(0, 2.0, 0)).project(this.camera);
+    if (v.z > 1) return;
+    const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+    const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+    const el = document.createElement('div');
+    el.className = 'dmg-num';
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    el.style.color = color; el.style.fontSize = big ? '22px' : '15px';
+    el.textContent = text;
+    document.getElementById('floating-texts').appendChild(el);
+    setTimeout(() => el.remove(), 900);
+  }
+
+  addShake(intensity, duration) { this.shakeIntensity = Math.max(this.shakeIntensity, intensity); this.shakeTime = Math.max(this.shakeTime, duration); }
+
+  spawnBurst(pos, color, count) {
+    const geo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+    const mat = new THREE.MeshBasicMaterial({ color });
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.copy(pos);
+      this.scene.add(m);
+      this.particles.push({
+        mesh: m, life: 0.45 + Math.random() * 0.35,
+        vel: new THREE.Vector3((Math.random()-0.5)*9, 2 + Math.random()*6, (Math.random()-0.5)*9)
+      });
+    }
+  }
+
+  spawnProjectile(pos, dir, speed, dmg, color, fromPlayer) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color }));
+    m.position.copy(pos);
+    this.scene.add(m);
+    this.projectiles.push({ mesh: m, dir, speed, dmg, fromPlayer, life: 2.5 });
+  }
+
+  /* ==========================================================================
+     主循环更新 (物理、AI、昼夜天气、粒子、HUD 与雷达小地图)
+     ========================================================================== */
+  update(rawDt) {
+    // FPS 监控
+    this.fpsFrames++; this.fpsTimer += rawDt;
+    if (this.fpsTimer >= 0.5) {
+      document.getElementById('hud-fps').textContent = `FPS: ${Math.round(this.fpsFrames / this.fpsTimer)}`;
+      this.fpsFrames = 0; this.fpsTimer = 0;
+    }
+
+    // 主菜单环绕镜头
+    if (!this.started) {
+      const t = performance.now() * 0.00018;
+      this.camera.position.set(Math.cos(t) * 32, 16, Math.sin(t) * 32 - 10);
+      this.camera.lookAt(0, 3, -10);
+      this.updateEnvironment(rawDt);
+      return;
+    }
+
+    if (this.paused) return;
+    if (this.hitStopTimer > 0) { this.hitStopTimer -= rawDt; return; }
+    const dt = Math.min(rawDt, 0.05) * this.timeScale;
+
+    this.updateEnvironment(dt);
+    if (!this.photoMode && this.player.alive) {
+      this.updatePlayer(dt);
+      this.updateEnemies(dt);
+      this.updateProjectiles(dt);
+    }
+    this.updateParticles(dt);
+    this.updateCamera(dt);
+    this.updateHUD();
+  }
+
+  updateEnvironment(dt) {
+    // 昼夜循环 (1秒 ≈ 游戏内 1.5 分钟)
+    this.worldTime = (this.worldTime + dt * 0.06) % 24;
+    const sunAngle = ((this.worldTime - 6) / 24) * Math.PI * 2;
+    const sunY = Math.sin(sunAngle);
+    this.sunLight.position.set(Math.cos(sunAngle) * 90 + this.player.pos.x, Math.max(12, sunY * 90), this.player.pos.z + 40);
+    this.sunLight.target.position.copy(this.player.pos);
+
+    const isNight = sunY < 0.05;
+    this.sunLight.intensity = isNight ? 0.35 : 0.65 + sunY * 0.65;
+    this.sunLight.color.setHex(isNight ? 0x6b8cff : sunY < 0.25 ? 0xff9b54 : 0xfff2d6);
+    const skyCol = isNight ? 0x090c14 : sunY < 0.25 ? 0x3b2626 : 0x242c3d;
+    this.scene.background.lerp(new THREE.Color(skyCol), dt * 1.5);
+    this.scene.fog.color.copy(this.scene.background);
+    this.starMat.opacity = isNight ? 0.85 : 0;
+
+    // 篝火摇曳与熔岩流动
+    const flicker = 2.0 + Math.sin(performance.now() * 0.012) * 0.4;
+    this.torches.forEach(l => l.intensity = isNight ? flicker * 1.5 : flicker);
+    if (this.lavaMesh) Textures.lava.offset.y += dt * 0.04;
+
+    // 动态天气
+    if (this.weatherMode === 'auto') {
+      this.weatherTimer -= dt;
+      if (this.weatherTimer <= 0) {
+        this.weatherTimer = 45;
+        const list = ['clear', 'rain', 'ash'];
+        this.currentWeather = this.player.pos.z < -80 ? 'ash' : list[Math.floor(Math.random() * list.length)];
+      }
+    }
+    this.weatherSystem.position.copy(this.player.pos);
+    if (this.currentWeather === 'clear') {
+      this.weatherMat.opacity = 0;
+    } else {
+      this.weatherMat.opacity = 0.65;
+      this.weatherMat.color.setHex(this.currentWeather === 'rain' ? 0x88bbee : 0xff6b2b);
+      const pos = this.weatherSystem.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let y = pos.getY(i) - (this.currentWeather === 'rain' ? 28 : 5) * dt;
+        if (y < 0) y = 38;
+        pos.setY(i, y);
+      }
+      pos.needsUpdate = true;
+    }
+  }
+
+  updatePlayer(dt) {
+    const p = this.player;
+    p.attackTimer = Math.max(0, p.attackTimer - dt);
+    p.dodgeTimer = Math.max(0, p.dodgeTimer - dt);
+    p.iFrameTimer = Math.max(0, p.iFrameTimer - dt);
+    p.parryWindow = Math.max(0, p.parryWindow - dt);
+    p.shieldTimer = Math.max(0, p.shieldTimer - dt);
+    this.pAura.visible = p.shieldTimer > 0;
+    for (let i = 0; i < 4; i++) p.skillCD[i] = Math.max(0, p.skillCD[i] - dt);
+
+    // 精力与法力自动恢复
+    if (p.attackTimer <= 0 && p.dodgeTimer <= 0) {
+      p.stamina = Math.min(p.maxStamina, p.stamina + 24 * this.mods.stamRegenMult * dt);
+    }
+    p.mp = Math.min(p.maxMp, p.mp + 4.5 * this.mods.mpRegenMult * dt);
+    if (p.shieldTimer > 0) p.hp = Math.min(p.maxHp, p.hp + 8 * dt);
+
+    // 移动方向
+    let mx = 0, mz = 0;
+    if (this.keys['w']) mz -= 1;
+    if (this.keys['s']) mz += 1;
+    if (this.keys['a']) mx -= 1;
+    if (this.keys['d']) mx += 1;
+
+    const moving = mx !== 0 || mz !== 0;
+    const sprinting = moving && this.keys['shift'] && p.stamina > 5 && !p.blocking;
+    let speed = p.dodgeTimer > 0 ? 15.5 : sprinting ? 11.2 : p.blocking ? 4.0 : 7.4;
+    if (sprinting) p.stamina = Math.max(0, p.stamina - 14 * dt);
+
+    if (moving || p.dodgeTimer > 0) {
+      const moveAng = Math.atan2(mx, mz) + this.camYaw;
+      if (p.dodgeTimer <= 0) p.rotY = moveAng;
+      p.pos.x += Math.sin(p.rotY) * speed * dt;
+      p.pos.z += Math.cos(p.rotY) * speed * dt;
+      p.pos.x = Math.max(-155, Math.min(155, p.pos.x));
+      p.pos.z = Math.max(-155, Math.min(155, p.pos.z));
+    }
+
+    if (this.lockedEnemy && this.lockedEnemy.hp > 0 && p.dodgeTimer <= 0) {
+      p.rotY = Math.atan2(this.lockedEnemy.pos.x - p.pos.x, this.lockedEnemy.pos.z - p.pos.z);
+    }
+
+    p.pos.y = getTerrainHeight(p.pos.x, p.pos.z);
+    this.playerMesh.position.copy(p.pos);
+    this.playerMesh.rotation.y = p.rotY;
+
+    // 角色肢体动画
+    const t = performance.now() * 0.01;
+    this.pLegL.rotation.x = moving ? Math.sin(t * 1.4) * 0.6 : 0;
+    this.pLegR.rotation.x = moving ? -Math.sin(t * 1.4) * 0.6 : 0;
+    this.pArmR.rotation.x = p.attackTimer > 0 ? -Math.sin(p.attackTimer * 14) * 1.8 : (moving ? -Math.sin(t * 1.4) * 0.4 : 0);
+    this.pArmL.rotation.x = p.blocking ? -1.1 : 0;
+    this.pTorso.rotation.x = p.dodgeTimer > 0 ? (0.36 - p.dodgeTimer) * 16 : (sprinting ? 0.18 : 0);
+
+    // 区域切换提示
+    const zName = getZoneName(p.pos.x, p.pos.z);
+    if (zName !== p.lastZone) {
+      p.lastZone = zName;
+      this.showBanner(zName, zName === '灰烬火山祭坛' ? '终极试炼之地' : '');
+    }
+  }
+
+  updateEnemies(dt) {
+    const p = this.player;
+    let inBossFight = false;
+
+    this.enemies.forEach(e => {
+      if (e.hp <= 0) return;
+
+      // 灼烧与冰冻状态
+      if (e.burnTimer > 0) { e.burnTimer -= dt; e.hp = Math.max(1, e.hp - 12 * dt); }
+      if (e.freezeTimer > 0) { e.freezeTimer -= dt; e.bodyMat.color.setHex(0x66e0ff); return; }
+      else e.bodyMat.color.setHex(e.state === 'WINDUP' ? 0xff2222 : e.baseColor);
+
+      if (e.staggerTimer > 0) { e.staggerTimer -= dt; return; }
+      e.attackCD = Math.max(0, e.attackCD - dt);
+
+      const dist = e.pos.distanceTo(p.pos);
+      if (e.isBoss && dist < 34) {
+        inBossFight = true;
+        // Boss 二阶段狂暴
+        if (e.phase === 1 && e.hp < e.maxHp * 0.5) {
+          e.phase = 2;
+          e.bodyMat.emissiveIntensity = 1.1;
+          this.addShake(0.7, 0.8);
+          audio.playSFX('explode');
+          this.showBanner('焚烬巨像 · 狂暴二阶段', '熔岩核心彻底觉醒！');
+        }
+      }
+
+      const aggroRange = e.isBoss ? 32 : 18;
+      const atkRange = e.isBoss ? 6.2 : e.type === 'mage' ? 14 : 2.6;
+
+      if (e.state === 'WINDUP') {
+        e.timer -= dt;
+        if (e.timer <= 0) {
+          e.state = 'CHASE';
+          e.attackCD = e.isBoss ? (e.phase === 2 ? 1.4 : 2.1) : 1.8;
+          if (e.type === 'mage') {
+            const dir = p.pos.clone().sub(e.pos).setY(0).normalize();
+            this.spawnProjectile(e.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), dir, 18, e.atk, 0xff4500, false);
+          } else if (dist <= atkRange + 1.5) {
+            this.damagePlayer(e.atk * (e.isBoss && e.phase === 2 ? 1.25 : 1), e);
+          }
+          if (e.isBoss) {
+            this.addShake(0.35, 0.25);
+            this.spawnBurst(e.pos.clone().add(new THREE.Vector3(0, 1, 0)), 0xff4500, 18);
+          }
+        }
+        return;
+      }
+
+      if (dist < aggroRange) {
+        const ang = Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
+        e.mesh.rotation.y = ang;
+        if (dist <= atkRange && e.attackCD <= 0) {
+          e.state = 'WINDUP';
+          e.timer = e.isBoss ? 0.72 : 0.52; // 红光前摇预警
+        } else if (dist > atkRange * 0.85) {
+          const spd = e.type === 'wolf' ? 6.2 : e.isBoss ? (e.phase === 2 ? 5.6 : 4.2) : 4.5;
+          e.pos.x += Math.sin(ang) * spd * dt;
+          e.pos.z += Math.cos(ang) * spd * dt;
+          e.pos.y = getTerrainHeight(e.pos.x, e.pos.z);
+          e.mesh.position.copy(e.pos);
+        }
+      }
+    });
+
+    // Boss HUD 与配乐切换
+    const bossHud = document.getElementById('boss-hud');
+    if (inBossFight && this.boss && this.boss.hp > 0) {
+      bossHud.style.display = 'block';
+      document.getElementById('boss-hp-fill').style.width = (this.boss.hp / this.boss.maxHp * 100) + '%';
+      document.getElementById('boss-poise-fill').style.width = (this.boss.poise / this.boss.maxPoise * 100) + '%';
+      audio.setBGM('boss');
+    } else {
+      bossHud.style.display = 'none';
+      if (audio.bgmMode === 'boss') audio.setBGM('ambient');
+    }
+  }
+
+  updateProjectiles(dt) {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const pr = this.projectiles[i];
+      pr.life -= dt;
+      pr.mesh.position.addScaledVector(pr.dir, pr.speed * dt);
+      let hit = pr.life <= 0;
+
+      if (pr.fromPlayer) {
+        for (const e of this.enemies) {
+          if (e.hp > 0 && e.pos.distanceTo(pr.mesh.position) < (e.isBoss ? 3.2 : 1.5)) {
+            this.damageEnemy(e, pr.dmg, 10);
+            this.player.mp = Math.min(this.player.maxMp, this.player.mp + 4);
+            hit = true; break;
+          }
+        }
+      } else if (this.player.pos.distanceTo(pr.mesh.position) < 1.4) {
+        this.damagePlayer(pr.dmg, null);
+        hit = true;
+      }
+
+      if (hit) { this.scene.remove(pr.mesh); this.projectiles.splice(i, 1); }
+    }
+  }
+
+  updateParticles(dt) {
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const pt = this.particles[i];
+      pt.life -= dt;
+      pt.vel.y -= 14 * dt;
+      pt.mesh.position.addScaledVector(pt.vel, dt);
+      pt.mesh.scale.setScalar(Math.max(0.01, pt.life * 1.5));
+      if (pt.life <= 0) { this.scene.remove(pt.mesh); this.particles.splice(i, 1); }
+    }
+  }
+
+  updateCamera(dt) {
+    const target = this.player.pos.clone().add(new THREE.Vector3(0, 1.8, 0));
+    const offset = new THREE.Vector3(
+      Math.sin(this.camYaw) * Math.cos(this.camPitch) * this.camDist,
+      Math.sin(this.camPitch) * this.camDist + 1.2,
+      Math.cos(this.camYaw) * Math.cos(this.camPitch) * this.camDist
+    );
+    const desired = target.clone().add(offset);
+    const minH = getTerrainHeight(desired.x, desired.z) + 0.8;
+    if (desired.y < minH) desired.y = minH;
+
+    if (this.shakeTime > 0) {
+      this.shakeTime -= dt;
+      desired.x += (Math.random() - 0.5) * this.shakeIntensity;
+      desired.y += (Math.random() - 0.5) * this.shakeIntensity;
+    }
+
+    this.camera.position.lerp(desired, Math.min(1, dt * 12));
+    this.camera.lookAt(target);
+
+    // 锁定准星投影
+    const ret = document.getElementById('lock-reticle');
+    if (this.lockedEnemy && this.lockedEnemy.hp > 0) {
+      const v = this.lockedEnemy.pos.clone().add(new THREE.Vector3(0, 1.5, 0)).project(this.camera);
+      if (v.z < 1) {
+        ret.style.display = 'block';
+        ret.style.left = ((v.x * 0.5 + 0.5) * window.innerWidth) + 'px';
+        ret.style.top = ((-v.y * 0.5 + 0.5) * window.innerHeight) + 'px';
+      } else ret.style.display = 'none';
+    } else ret.style.display = 'none';
+  }
+
+  updateHUD() {
+    const p = this.player;
+    document.getElementById('hud-level').textContent = p.level;
+    const hpPct = (p.hp / p.maxHp * 100) + '%';
+    document.getElementById('hp-fill').style.width = hpPct;
+    document.getElementById('hp-trail').style.width = hpPct;
+    document.getElementById('hp-text').textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`;
+    document.getElementById('mp-fill').style.width = (p.mp / p.maxMp * 100) + '%';
+    document.getElementById('mp-text').textContent = `${Math.floor(p.mp)} / ${p.maxMp}`;
+    document.getElementById('st-fill').style.width = (p.stamina / p.maxStamina * 100) + '%';
+    document.getElementById('st-text').textContent = `${Math.floor(p.stamina)} / ${p.maxStamina}`;
+
+    const hh = Math.floor(this.worldTime).toString().padStart(2, '0');
+    const mm = Math.floor((this.worldTime % 1) * 60).toString().padStart(2, '0');
+    document.getElementById('hud-time').textContent = (this.worldTime >= 6 && this.worldTime < 19 ? '☀ ' : '🌙 ') + `${hh}:${mm}`;
+    const wNames = { clear: '晴朗', rain: '细雨', ash: '灰烬风暴' };
+    document.getElementById('hud-weather').textContent = wNames[this.currentWeather];
+    document.getElementById('hud-gold').textContent = `💰 ${p.gold}`;
+    document.getElementById('hud-zone').textContent = p.lastZone;
+    document.getElementById('pot-hp').textContent = p.potions.hp;
+    document.getElementById('pot-mp').textContent = p.potions.mp;
+
+    // 技能冷却显示
+    for (let i = 0; i < 4; i++) {
+      const ov = document.getElementById(`sk-cd-${i}`);
+      if (p.skillCD[i] > 0) { ov.style.display = 'flex'; ov.textContent = Math.ceil(p.skillCD[i]); }
+      else ov.style.display = 'none';
+    }
+
+    // 交互提示
+    const inter = this.getNearestInteractable();
+    const prompt = document.getElementById('interact-prompt');
+    if (inter) { prompt.style.display = 'block'; prompt.textContent = inter.label; }
+    else prompt.style.display = 'none';
+
+    // 任务追踪
+    const activeQ = this.quests.find(q => q.state === 'active');
+    document.getElementById('hud-quest-text').textContent = activeQ
+      ? `${activeQ.title} (${activeQ.progress}/${activeQ.target})`
+      : '与营地的「编年史长老」对话';
+
+    this.drawMinimap();
+  }
+
+  drawMinimap() {
+    const c = document.getElementById('minimap-canvas');
+    const ctx = c.getContext('2d');
+    const r = 78;
+    ctx.clearRect(0, 0, 156, 156);
+    ctx.fillStyle = '#0f131c'; ctx.fillRect(0, 0, 156, 156);
+
+    const drawDot = (wx, wz, color, size = 3.5) => {
+      const dx = wx - this.player.pos.x, dz = wz - this.player.pos.z;
+      const cos = Math.cos(this.camYaw), sin = Math.sin(this.camYaw);
+      const rx = (dx * cos - dz * sin) * 1.1;
+      const ry = (dx * sin + dz * cos) * 1.1;
+      if (Math.hypot(rx, ry) < r - 6) {
+        ctx.fillStyle = color; ctx.beginPath(); ctx.arc(r + rx, r + ry, size, 0, Math.PI * 2); ctx.fill();
+      }
+    };
+
+    this.bonfires.forEach(b => drawDot(b.pos.x, b.pos.z, '#3aa0e8', 4));
+    this.npcs.forEach(n => drawDot(n.pos.x, n.pos.z, '#48c774', 3.5));
+    this.enemies.forEach(e => { if (e.hp > 0) drawDot(e.pos.x, e.pos.z, e.isBoss ? '#ff9900' : '#e63946', e.isBoss ? 5 : 3); });
+
+    // 玩家中心箭头
+    ctx.fillStyle = '#f5d76e';
+    ctx.beginPath(); ctx.moveTo(r, r - 6); ctx.lineTo(r - 4, r + 5); ctx.lineTo(r + 4, r + 5); ctx.closePath(); ctx.fill();
+  }
+}
+
+let game;
+window.onload = function () {
+  game = new AetherfallGame();
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = game.clock.getDelta();
+    game.update(dt);
+    game.renderer.render(game.scene, game.camera);
+  }
+  animate();
+};
+</script>
+</body>
+</html>
